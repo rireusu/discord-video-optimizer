@@ -1,0 +1,10 @@
+{
+  "name": "Discord動画最適化",
+  "short_name": "動画最適化",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#10121a",
+  "theme_color": "#5865f2",
+  "lang": "ja",
+  "description": "動画を端末内でMP4に圧縮するツール"
+}
