@@ -1,0 +1,62 @@
+name: Build AV1-enabled FFmpeg Core
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-av1-core-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Check out this video tool repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Check out FFmpeg.wasm source with the AV1 decoder fix
+        uses: actions/checkout@v4
+        with:
+          repository: ffmpegwasm/ffmpeg.wasm
+          ref: 1f13d4f56825808481cf200618ede9a8fe8505fd
+          path: upstream-ffmpeg-wasm
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build the single-threaded AV1-enabled core
+        working-directory: upstream-ffmpeg-wasm
+        run: make prd
+
+      - name: Copy the built core into this repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ffmpeg-core
+          cp upstream-ffmpeg-wasm/packages/core/dist/umd/ffmpeg-core.js ffmpeg-core/
+          cp upstream-ffmpeg-wasm/packages/core/dist/umd/ffmpeg-core.wasm ffmpeg-core/
+          test -s ffmpeg-core/ffmpeg-core.js
+          test -s ffmpeg-core/ffmpeg-core.wasm
+          echo "AV1-enabled FFmpeg core files are ready."
+          ls -lh ffmpeg-core/
+
+      - name: Commit the generated core files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ffmpeg-core/ffmpeg-core.js ffmpeg-core/ffmpeg-core.wasm
+          if git diff --cached --quiet; then
+            echo "No core changes to commit."
+          else
+            git commit -m "Add AV1-enabled FFmpeg WebAssembly core"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
