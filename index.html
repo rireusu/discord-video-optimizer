@@ -129,7 +129,7 @@
   <section class="card">
     <h2>使い方・注意</h2>
     <p class="small">動画処理はブラウザ内のFFmpeg WebAssemblyで行います。動画本体をこのアプリのサーバーへアップロードする仕組みはありません。初回は変換エンジン（約30MB以上）の読み込みにインターネット接続が必要です。</p>
-    <p class="small warning">この試作版は1本のMP4への圧縮に対応しています。動画分割機能はまだ未実装です。メモリ検知は端末情報・動画容量・解像度などからの推定で、実際の空きメモリを直接測定するものではありません。負荷が高い場合は解像度を自動で下げます。指定容量以内を保証するものではないため、完成後の容量を確認してください。</p>
+    <p class="small warning">入力はFFmpegビルドに含まれるデコーダーの範囲で複数コーデックに対応し、出力はMP4です。動画分割機能はまだ未実装です。メモリ検知は端末情報・動画容量・解像度などからの推定で、実際の空きメモリを直接測定するものではありません。負荷が高い場合は解像度を自動で下げます。指定容量以内を保証するものではないため、完成後の容量を確認してください。</p>
   </section>
 </main>
 
@@ -159,7 +159,7 @@
     diagnosticLines.push(line);
     if (diagnosticLines.length > 500) diagnosticLines.shift();
     lastLog = line.slice(0, 1000);
-    $("logOutput").textContent = diagnosticLines.join("\\n");
+    $("logOutput").textContent = diagnosticLines.join("\n");
   }
 
   const pretty = (bytes) => bytes < 1024 * 1024
@@ -235,10 +235,14 @@
 
       instance.on("log", ({ message }) => {
         if (message) {
-          // FFmpegから届く各行を詳細ログへ保存し、失敗原因を確認できるようにする。
-          addLog(`[FFmpeg] ${String(message).slice(0, 1000)}`);
-          if (/error|invalid|failed|unsupported|unknown/i.test(message)) {
-            setStatus(`FFmpegログ:\n${String(message).slice(0, 500)}`);
+          const line = String(message).trim();
+          if (!line) return;
+          diagnosticLines.push(`[FFmpeg] ${line}`);
+          if (diagnosticLines.length > 500) diagnosticLines.shift();
+          lastLog = line.slice(0, 1000);
+          $("logOutput").textContent = diagnosticLines.join("\n");
+          if (/error|invalid|failed|unsupported|not found/i.test(line)) {
+            setStatus(`FFmpegログ:\n${lastLog}`);
           }
         }
       });
@@ -345,19 +349,42 @@
     return { level, reasons, deviceGB };
   }
 
+  async function readComponentList(engine, option) {
+    const before = diagnosticLines.length;
+    try { await engine.exec([option]); } catch (_) {}
+    return diagnosticLines.slice(before).join("\n");
+  }
+
   async function detectCodecs(engine, inputName) {
     const before = diagnosticLines.length;
     addLog("---- 入力動画のコーデック判定 ----");
-    // 入力情報を表示した後、出力先がないためFFmpegは通常コード1で終了する。
-    try { await engine.exec(["-hide_banner", "-i", inputName]); } catch (_) {}
+    // AV1など解析に時間がかかる入力に備え、解析量を増やす。
+    try {
+      await engine.exec(["-hide_banner", "-analyzeduration", "100M", "-probesize", "100M", "-i", inputName]);
+    } catch (_) { /* -iのみでは出力先がないため終了コード1になる */ }
     const probeText = diagnosticLines.slice(before).join("\n");
     const videoMatch = probeText.match(/Video:\s*([^,\s]+)/i);
     const audioMatch = probeText.match(/Audio:\s*([^,\s]+)/i);
-    const video = videoMatch ? videoMatch[1] : "判定できませんでした";
-    const audio = audioMatch ? audioMatch[1] : "音声なし／判定不可";
+    const video = videoMatch ? videoMatch[1].toLowerCase() : "unknown";
+    const audio = audioMatch ? audioMatch[1].toLowerCase() : "none";
     addLog(`判定結果: 映像=${video}, 音声=${audio}`);
     return { video, audio };
   }
+
+  function chooseScaleFilter(info, memory) {
+    const width = Math.max(2, info.width || 1280);
+    const height = Math.max(2, info.height || 720);
+    const maxSide = memory.level === "high" ? 1280 : memory.level === "medium" ? 1600 : 1920;
+    const ratio = Math.min(1, maxSide / Math.max(width, height));
+    const outW = Math.max(2, Math.floor(width * ratio / 2) * 2);
+    const outH = Math.max(2, Math.floor(height * ratio / 2) * 2);
+    return `scale=${outW}:${outH}:flags=lanczos`;
+  }
+
+  function listHasDecoder(list, name) {
+    return new RegExp(`^\\s*V\\S*\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s|$)`, "m").test(list);
+  }
+
 
   $("start").addEventListener("click", async () => {
     if (!selectedFile) return;
@@ -403,6 +430,8 @@
 
       setStatus("動画コーデックを自動判定しています…");
       const codecs = await detectCodecs(engine, inputName);
+      const decoderList = await readComponentList(engine, "-decoders");
+      const encoderList = await readComponentList(engine, "-encoders");
       const memory = assessMemoryRisk(fileAtStart, videoInfo);
       addLog(`メモリ負荷の推定: ${memory.level === "high" ? "高" : memory.level === "medium" ? "中" : "低"}${memory.deviceGB ? `（端末メモリ目安 ${memory.deviceGB}GB）` : "（端末メモリ情報は取得不可）"}`);
       if (memory.reasons.length) addLog(`負荷要因: ${memory.reasons.join("、")}`);
@@ -419,35 +448,52 @@
       const maxKbps = preset === "high" ? 5000 : preset === "small" ? 1200 : 2500;
       videoKbps = Math.min(videoKbps, maxKbps);
 
-      // 端末負荷と入力解像度に合わせて、出力サイズを決める。
-      // FFmpegのscaleフィルターには偶数サイズを指定する。
-      const maxWidth = memory.level === "high" ? 1280
-        : memory.level === "medium" ? 1600 : 1920;
-      const sourceWidth = Math.max(2, Math.floor(videoInfo.width || 1920));
-      const sourceHeight = Math.max(2, Math.floor(videoInfo.height || 1080));
-      const outputWidth = Math.max(2, Math.floor(Math.min(sourceWidth, maxWidth) / 2) * 2);
-      const outputHeight = Math.max(2, Math.floor((sourceHeight * outputWidth / sourceWidth) / 2) * 2);
-      const scaleFilter = `scale=${outputWidth}:${outputHeight}`;
-      addLog(`自動変換設定: ${scaleFilter}（入力 ${sourceWidth}×${sourceHeight}）`);
+      const scaleFilter = chooseScaleFilter(videoInfo, memory);
+      const videoEncoder = /\blibx264\b/.test(encoderList) ? "libx264" : "mpeg4";
+      const audioEncoder = /\baac\b/.test(encoderList) ? "aac" : null;
+      if (codecs.audio !== "none" && !audioEncoder) {
+        throw new Error("このFFmpegビルドにはMP4出力用のAACエンコーダーがありません。");
+      }
+      let inputDecoder = null;
+      if (codecs.video === "av1") {
+        if (listHasDecoder(decoderList, "libdav1d")) inputDecoder = "libdav1d";
+        else if (listHasDecoder(decoderList, "av1")) inputDecoder = "av1";
+      } else if (codecs.video === "hevc") {
+        if (listHasDecoder(decoderList, "hevc")) inputDecoder = "hevc";
+      } else if (codecs.video === "vp9") {
+        if (listHasDecoder(decoderList, "vp9")) inputDecoder = "vp9";
+      } else if (codecs.video === "vp8") {
+        if (listHasDecoder(decoderList, "vp8")) inputDecoder = "vp8";
+      }
+      addLog(`利用可能な映像デコーダー: ${inputDecoder || "FFmpeg自動選択"}`);
+      addLog(`出力設定: 映像=${videoEncoder}, 音声=${audioEncoder}, ${scaleFilter}`);
+      if (codecs.video === "av1" && !inputDecoder) {
+        throw new Error("このFFmpegビルドにはAV1デコーダーが見つかりません。別のFFmpegビルドが必要です。");
+      }
 
       setStatus(`圧縮中…\n動画の長さ: ${duration.toFixed(1)}秒\n推定映像ビットレート: ${videoKbps} kbps`);
-      const args = [
-        "-y",
+      const args = ["-y", "-analyzeduration", "100M", "-probesize", "100M"];
+      if (inputDecoder) args.push("-c:v", inputDecoder);
+      args.push(
         "-i", inputName,
         "-map", "0:v:0",
         "-map", "0:a?",
-        "-c:v", "libx264",
-        "-preset", memory.level === "high" ? "ultrafast" : "veryfast",
+        "-map_metadata", "-1",
+        "-map_chapters", "-1",
+        "-c:v", videoEncoder
+      );
+      if (videoEncoder === "libx264") args.push("-preset", memory.level === "high" ? "ultrafast" : "veryfast");
+      args.push(
         "-b:v", `${videoKbps}k`,
         "-maxrate", `${Math.round(videoKbps * 1.10)}k`,
         "-bufsize", `${Math.round(videoKbps * 2)}k`,
         "-vf", scaleFilter,
         "-pix_fmt", "yuv420p",
-        "-c:a", "aac",
+        "-c:a", audioEncoder,
         "-b:a", `${audioKbps}k`,
         "-movflags", "+faststart",
         outputName
-      ];
+      );
 
       const exitCode = await engine.exec(args);
       addLog(`FFmpeg終了コード: ${exitCode}`);
