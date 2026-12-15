@@ -235,9 +235,10 @@
 
       instance.on("log", ({ message }) => {
         if (message) {
-          lastLog = String(message).slice(0, 500);
-          if (/error|invalid|failed/i.test(message)) {
-            setStatus(`FFmpegログ:\n${lastLog}`);
+          // FFmpegから届く各行を詳細ログへ保存し、失敗原因を確認できるようにする。
+          addLog(`[FFmpeg] ${String(message).slice(0, 1000)}`);
+          if (/error|invalid|failed|unsupported|unknown/i.test(message)) {
+            setStatus(`FFmpegログ:\n${String(message).slice(0, 500)}`);
           }
         }
       });
