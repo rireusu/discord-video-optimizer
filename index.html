@@ -8,26 +8,79 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="data:,">
   <style>
-    :root { color-scheme: dark; --bg:#10121a; --panel:#1b1e2b; --line:#303548; --accent:#7289ff; --muted:#aab0c2; }
+    :root {
+      color-scheme: light;
+      --bg:#eaf3fb;
+      --panel:rgba(255,255,255,.88);
+      --line:#c9dced;
+      --accent:#8bbce8;
+      --accent-deep:#4f83b5;
+      --text:#26394d;
+      --muted:#6e8298;
+    }
     * { box-sizing:border-box }
-    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:linear-gradient(145deg,#151a31,#10121a 55%); color:#f5f6ff; min-height:100vh; }
+    body {
+      margin:0;
+      font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+      background:
+        radial-gradient(ellipse at 12% 4%,rgba(255,255,255,.98),transparent 38%),
+        radial-gradient(ellipse at 90% 20%,rgba(196,224,247,.75),transparent 42%),
+        linear-gradient(155deg,#f7fbff 0%,#e8f2fb 48%,#dceaf7 100%);
+      color:var(--text);
+      min-height:100vh;
+    }
     main { width:min(760px,100%); margin:auto; padding:28px 18px 48px; }
-    h1 { font-size:1.65rem; margin:0 0 8px; }
+    h1 { font-size:1.65rem; margin:0 0 8px; color:#294968; }
+    h2 { color:#315779; }
     .sub { color:var(--muted); margin:0 0 22px; line-height:1.6; }
-    .card { background:rgba(27,30,43,.96); border:1px solid var(--line); border-radius:18px; padding:20px; margin:14px 0; box-shadow:0 12px 36px #0003; }
-    label { display:block; font-weight:650; margin:12px 0 7px; }
+    .card {
+      background:var(--panel);
+      border:1px solid rgba(190,213,234,.9);
+      border-radius:20px;
+      padding:20px;
+      margin:14px 0;
+      box-shadow:0 12px 34px rgba(83,122,157,.12);
+      backdrop-filter:blur(10px);
+    }
+    label { display:block; font-weight:700; margin:12px 0 7px; color:#345675; }
     input,select,button { font:inherit; }
-    input[type=file], input[type=number], select { width:100%; background:#111522; color:#f5f6ff; border:1px solid #3a4058; border-radius:10px; padding:12px; }
-    input[type=range] { width:100%; accent-color:var(--accent); }
+    input[type=file], input[type=number], select {
+      width:100%;
+      background:#f8fbff;
+      color:#26394d;
+      border:1px solid #c5d9eb;
+      border-radius:11px;
+      padding:12px;
+    }
+    input[type=file]::file-selector-button {
+      background:#dcecf9;
+      color:#315779;
+      border:0;
+      border-radius:7px;
+      padding:8px 12px;
+      margin-right:8px;
+      font-weight:650;
+    }
     .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-    .hint,.small { color:var(--muted); font-size:.9rem; line-height:1.55; }
-    button { border:0; border-radius:11px; padding:13px 17px; font-weight:750; cursor:pointer; background:var(--accent); color:white; width:100%; margin-top:14px; }
-    button:disabled { opacity:.45; cursor:not-allowed; }
-    progress { width:100%; height:12px; accent-color:var(--accent); margin-top:12px; }
-    .status { min-height:1.5em; margin-top:10px; color:#dce1ff; overflow-wrap:anywhere; }
+    .hint,.small { color:var(--muted); font-size:.9rem; line-height:1.65; }
+    button {
+      border:1px solid #82b2df;
+      border-radius:12px;
+      padding:13px 17px;
+      font-weight:750;
+      cursor:pointer;
+      background:linear-gradient(135deg,#a9d2f3,#78aee0);
+      color:#173b5c;
+      width:100%;
+      margin-top:14px;
+      box-shadow:0 5px 14px rgba(94,145,190,.18);
+    }
+    button:disabled { opacity:.48; cursor:not-allowed; box-shadow:none; }
+    progress { width:100%; height:12px; accent-color:#6fa9dc; margin-top:12px; }
+    .status { min-height:1.5em; margin-top:10px; color:#365a79; overflow-wrap:anywhere; white-space:pre-wrap; }
     .result { display:none; }
-    .download { display:inline-block; color:#cbd3ff; margin-top:12px; font-weight:700; }
-    .warning { border-left:3px solid #e6b450; padding-left:12px; }
+    .download { display:inline-block; color:#3979ae; margin-top:12px; font-weight:750; }
+    .warning { border-left:3px solid #9bbfdf; padding-left:12px; }
     @media(max-width:560px){ .row{grid-template-columns:1fr} main{padding-top:22px} }
   </style>
 </head>
@@ -38,7 +91,7 @@
 
   <section class="card">
     <label for="video">1. 動画を選択</label>
-    <input id="video" type="file" accept="video/*">
+    <input id="video" type="file" accept="video/*,.mp4,.mov,.mkv,.webm,.avi">
     <p id="fileInfo" class="hint">動画ファイルを選ぶと元の容量が表示されます。</p>
 
     <div class="row">
@@ -55,6 +108,7 @@
         </select>
       </div>
     </div>
+
     <p class="hint">指定値より少し小さくなるよう、約5%の余裕を持たせて計算します。</p>
     <button id="start" disabled>圧縮してMP4を作成</button>
     <progress id="progress" max="100" value="0" hidden></progress>
@@ -70,132 +124,282 @@
 
   <section class="card">
     <h2>使い方・注意</h2>
-    <p class="small">動画処理はブラウザ内のFFmpeg WebAssemblyで行います。動画本体をこのアプリのサーバーへアップロードする仕組みはありません。初回は変換エンジンの読み込みにインターネット接続が必要です。</p>
+    <p class="small">動画処理はブラウザ内のFFmpeg WebAssemblyで行います。動画本体をこのアプリのサーバーへアップロードする仕組みはありません。初回は変換エンジン（約30MB以上）の読み込みにインターネット接続が必要です。</p>
     <p class="small warning">この試作版は1本のMP4への圧縮に対応しています。動画分割機能はまだ未実装です。長時間・高解像度の動画は、端末のメモリ不足やブラウザの制限で失敗する場合があります。指定容量以内を保証するものではないため、完成後の容量を確認してください。</p>
   </section>
 </main>
 
-<script type="module">
-const $ = (id) => document.getElementById(id);
-let selectedFile = null;
-let ffmpeg = null;
-let loaded = false;
-let outputUrl = null;
+<script>
+(() => {
+  "use strict";
 
-const pretty = (bytes) => {
-  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + " KB";
-  return (bytes/1024/1024).toFixed(2) + " MB";
-};
+  const $ = (id) => document.getElementById(id);
+  const FFMPEG_VERSION = "0.12.10";
+  const CORE_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${FFMPEG_VERSION}/dist/umd`;
+  const FFMPEG_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@${FFMPEG_VERSION}/dist/umd`;
 
-$("video").addEventListener("change", () => {
-  selectedFile = $("video").files?.[0] || null;
-  $("start").disabled = !selectedFile;
-  $("result").style.display = "none";
-  if (outputUrl) URL.revokeObjectURL(outputUrl);
-  outputUrl = null;
-  $("fileInfo").textContent = selectedFile
-    ? `${selectedFile.name} / ${pretty(selectedFile.size)}`
-    : "動画ファイルを選ぶと元の容量が表示されます。";
-  $("status").textContent = "";
-});
+  let selectedFile = null;
+  let ffmpeg = null;
+  let enginePromise = null;
+  let outputUrl = null;
+  let workerBlobUrl = null;
+  let wrapperBlobUrl = null;
+  let coreBlobUrl = null;
+  let wasmBlobUrl = null;
+  let lastLog = "";
 
-function loadScript(url) {
-  return new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = url; s.onload = resolve; s.onerror = reject;
-    document.head.appendChild(s);
-  });
-}
+  const pretty = (bytes) => bytes < 1024 * 1024
+    ? (bytes / 1024).toFixed(1) + " KB"
+    : (bytes / 1024 / 1024).toFixed(2) + " MB";
 
-async function getEngine() {
-  if (loaded) return ffmpeg;
-  $("status").textContent = "変換エンジンを読み込んでいます（初回は時間がかかります）…";
-  // Single-thread build avoids SharedArrayBuffer / cross-origin-isolation requirements.
-  await loadScript("https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js");
-  const { FFmpeg } = window.FFmpegWASM;
-  ffmpeg = new FFmpeg();
-  ffmpeg.on("log", ({ message }) => {
-    if (message && /error|failed/i.test(message)) $("status").textContent = message.slice(0,240);
-  });
-  ffmpeg.on("progress", ({ progress }) => {
-    $("progress").value = Math.max(0, Math.min(99, Math.round(progress * 100)));
-  });
-  await ffmpeg.load({
-    coreURL: "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js",
-    wasmURL: "https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm"
-  });
-  loaded = true;
-  return ffmpeg;
-}
-
-$("start").addEventListener("click", async () => {
-  if (!selectedFile) return;
-  const limitMB = Number($("limit").value);
-  if (!Number.isFinite(limitMB) || limitMB <= 0) {
-    $("status").textContent = "目標容量は1MB以上で入力してください。"; return;
+  function setStatus(message) {
+    $("status").textContent = message;
   }
-  $("start").disabled = true;
-  $("progress").hidden = false;
-  $("progress").value = 0;
-  $("result").style.display = "none";
-  try {
-    const engine = await getEngine();
-    $("status").textContent = "動画を読み込んでいます…";
-    const inputExt = (selectedFile.name.split(".").pop() || "mp4").replace(/[^a-z0-9]/gi,"").toLowerCase();
-    const inputName = `input.${inputExt}`;
-    const outputName = "discord-optimized.mp4";
-    await engine.writeFile(inputName, new Uint8Array(await selectedFile.arrayBuffer()));
 
-    const targetBytes = limitMB * 1024 * 1024 * 0.95;
-    const duration = await new Promise((resolve) => {
-      const probe = document.createElement("video");
-      probe.preload = "metadata";
-      probe.onloadedmetadata = () => { URL.revokeObjectURL(probe.src); resolve(probe.duration); };
-      probe.onerror = () => resolve(NaN);
-      probe.src = URL.createObjectURL(selectedFile);
-    });
-    const preset = $("quality").value;
-    const audioKbps = preset === "high" ? 128 : preset === "small" ? 64 : 96;
-    let videoKbps = Number.isFinite(duration) && duration > 0
-      ? Math.floor((targetBytes * 8 / duration / 1000) - audioKbps - 24)
-      : 900;
-    videoKbps = Math.max(80, Math.min(videoKbps, preset === "high" ? 5000 : preset === "small" ? 1200 : 2500));
-    const maxrate = Math.round(videoKbps * 1.15);
-    const bufsize = Math.round(videoKbps * 2);
-    $("status").textContent = `圧縮中… 推定映像ビットレート ${videoKbps} kbps`;
-    const args = [
-      "-i", inputName, "-map", "0:v:0", "-map", "0:a?",
-      "-c:v", "libx264", "-preset", "veryfast", "-b:v", `${videoKbps}k`,
-      "-maxrate", `${maxrate}k`, "-bufsize", `${bufsize}k`,
-      "-vf", "scale='min(1920,iw)':-2",
-      "-c:a", "aac", "-b:a", `${audioKbps}k`,
-      "-movflags", "+faststart",
-      outputName
+  async function fetchAsBlobURL(url, mimeType) {
+    const response = await fetch(url, { cache: "force-cache" });
+    if (!response.ok) {
+      throw new Error(`ファイル取得失敗: ${response.status} ${response.statusText}\n${url}`);
+    }
+    const blob = await response.blob();
+    return URL.createObjectURL(new Blob([blob], { type: mimeType }));
+  }
+
+  async function loadFFmpegWrapper() {
+    // UMD版が別ドメインのWorkerを直接起動しないよう、WorkerをBlob URLにして参照先を書き換える。
+    const workerUrl = `${FFMPEG_BASE}/814.ffmpeg.js`;
+    const wrapperUrl = `${FFMPEG_BASE}/ffmpeg.js`;
+
+    workerBlobUrl = await fetchAsBlobURL(workerUrl, "text/javascript");
+
+    const response = await fetch(wrapperUrl, { cache: "force-cache" });
+    if (!response.ok) throw new Error(`FFmpeg本体の取得に失敗しました: HTTP ${response.status}`);
+    let source = await response.text();
+
+    const patterns = [
+      /new Worker\(new URL\(e\.p\+e\.u\(814\),e\.b\),\{type:void 0\}\)/,
+      /new Worker\(new URL\(e\.p\+e\.u\(814\),e\.b\)\)/,
+      /new Worker\(new URL\(e\.u\(814\),e\.b\),\{type:void 0\}\)/
     ];
-    await engine.exec(args);
-    const data = await engine.readFile(outputName);
-    const blob = new Blob([data.buffer], { type: "video/mp4" });
-    outputUrl = URL.createObjectURL(blob);
-    $("download").href = outputUrl;
-    $("resultInfo").textContent = `元動画: ${pretty(selectedFile.size)} ／ 変換後: ${pretty(blob.size)} ／ 目標: ${limitMB} MB`;
-    $("result").style.display = "block";
-    $("progress").value = 100;
-    $("status").textContent = blob.size <= limitMB*1024*1024
-      ? "指定容量以内に収まりました。"
-      : "変換は完了しましたが、指定容量を超えています。動画は途中で切らずに出力しています。目標を大きくするか、軽量プリセットを試してください。";
-    await engine.deleteFile(inputName);
-    await engine.deleteFile(outputName);
-  } catch (e) {
-    console.error(e);
-    $("status").textContent = "処理に失敗しました。ページを再読み込みして再試行してください。端末の空きメモリや動画形式も確認してください。";
-  } finally {
-    $("start").disabled = !selectedFile;
-  }
-});
+    let patched = false;
+    for (const pattern of patterns) {
+      if (pattern.test(source)) {
+        source = source.replace(pattern, `new Worker(window.__DISCORD_FFMPEG_WORKER_URL,{type:void 0})`);
+        patched = true;
+        break;
+      }
+    }
+    if (!patched) {
+      throw new Error("FFmpeg Workerの起動部分を特定できませんでした。ライブラリの構成が変わった可能性があります。");
+    }
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
-}
+    window.__DISCORD_FFMPEG_WORKER_URL = workerBlobUrl;
+    wrapperBlobUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = wrapperBlobUrl;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("FFmpeg JavaScriptの読み込みに失敗しました。"));
+      document.head.appendChild(script);
+    });
+
+    if (!window.FFmpegWASM || !window.FFmpegWASM.FFmpeg) {
+      throw new Error("FFmpegのAPIが見つかりませんでした。");
+    }
+  }
+
+  async function getEngine() {
+    if (ffmpeg) return ffmpeg;
+    if (enginePromise) return enginePromise;
+
+    enginePromise = (async () => {
+      setStatus("変換エンジンを準備しています（初回は時間がかかります）…");
+      await loadFFmpegWrapper();
+
+      const { FFmpeg } = window.FFmpegWASM;
+      const instance = new FFmpeg();
+
+      instance.on("log", ({ message }) => {
+        if (message) {
+          lastLog = String(message).slice(0, 500);
+          if (/error|invalid|failed/i.test(message)) {
+            setStatus(`FFmpegログ:\n${lastLog}`);
+          }
+        }
+      });
+
+      instance.on("progress", ({ progress }) => {
+        if (Number.isFinite(progress)) {
+          $("progress").value = Math.max(0, Math.min(99, Math.round(progress * 100)));
+        }
+      });
+
+      setStatus("変換エンジン本体をダウンロードしています…");
+      coreBlobUrl = await fetchAsBlobURL(`${CORE_BASE}/ffmpeg-core.js`, "text/javascript");
+      setStatus("動画処理データをダウンロードしています…");
+      wasmBlobUrl = await fetchAsBlobURL(`${CORE_BASE}/ffmpeg-core.wasm`, "application/wasm");
+
+      await instance.load({
+        coreURL: coreBlobUrl,
+        wasmURL: wasmBlobUrl
+      });
+
+      ffmpeg = instance;
+      return instance;
+    })();
+
+    try {
+      return await enginePromise;
+    } catch (error) {
+      enginePromise = null;
+      throw error;
+    }
+  }
+
+  $("video").addEventListener("change", () => {
+    selectedFile = $("video").files?.[0] || null;
+    $("start").disabled = !selectedFile;
+    $("result").style.display = "none";
+    if (outputUrl) URL.revokeObjectURL(outputUrl);
+    outputUrl = null;
+    $("fileInfo").textContent = selectedFile
+      ? `${selectedFile.name} / ${pretty(selectedFile.size)}`
+      : "動画ファイルを選ぶと元の容量が表示されます。";
+    setStatus("");
+    $("progress").hidden = true;
+  });
+
+  function getDuration(file) {
+    return new Promise((resolve) => {
+      const probe = document.createElement("video");
+      const url = URL.createObjectURL(file);
+      probe.preload = "metadata";
+      probe.onloadedmetadata = () => {
+        const duration = probe.duration;
+        URL.revokeObjectURL(url);
+        resolve(Number.isFinite(duration) && duration > 0 ? duration : NaN);
+      };
+      probe.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(NaN);
+      };
+      probe.src = url;
+    });
+  }
+
+  $("start").addEventListener("click", async () => {
+    if (!selectedFile) return;
+
+    const fileAtStart = selectedFile;
+    const limitMB = Number($("limit").value);
+    if (!Number.isFinite(limitMB) || limitMB < 1 || limitMB > 2048) {
+      setStatus("目標容量は1〜2048MBで入力してください。");
+      return;
+    }
+
+    $("start").disabled = true;
+    $("progress").hidden = false;
+    $("progress").value = 0;
+    $("result").style.display = "none";
+    lastLog = "";
+
+    let inputName = "";
+    let outputName = "discord-optimized.mp4";
+    let engine = null;
+
+    try {
+      engine = await getEngine();
+      if (selectedFile !== fileAtStart) throw new Error("処理中に選択ファイルが変更されました。最初からやり直してください。");
+
+      setStatus("動画の情報を確認しています…");
+      const duration = await getDuration(fileAtStart);
+      if (!Number.isFinite(duration)) {
+        throw new Error("動画の再生時間を読み取れませんでした。別のMP4動画で試してください。");
+      }
+
+      const ext = (fileAtStart.name.split(".").pop() || "mp4")
+        .replace(/[^a-z0-9]/gi, "").toLowerCase() || "mp4";
+      inputName = `input.${ext}`;
+
+      setStatus("動画を変換エンジンに読み込んでいます…");
+      await engine.writeFile(inputName, new Uint8Array(await fileAtStart.arrayBuffer()));
+
+      const targetBytes = limitMB * 1024 * 1024 * 0.95;
+      const preset = $("quality").value;
+      const audioKbps = preset === "high" ? 128 : preset === "small" ? 64 : 96;
+      const overheadKbps = 32;
+      let videoKbps = Math.floor((targetBytes * 8 / duration / 1000) - audioKbps - overheadKbps);
+      const minKbps = 80;
+      if (videoKbps < minKbps) {
+        videoKbps = minKbps;
+      }
+      const maxKbps = preset === "high" ? 5000 : preset === "small" ? 1200 : 2500;
+      videoKbps = Math.min(videoKbps, maxKbps);
+
+      setStatus(`圧縮中…\n動画の長さ: ${duration.toFixed(1)}秒\n推定映像ビットレート: ${videoKbps} kbps`);
+      const args = [
+        "-y",
+        "-i", inputName,
+        "-map", "0:v:0",
+        "-map", "0:a?",
+        "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-b:v", `${videoKbps}k`,
+        "-maxrate", `${Math.round(videoKbps * 1.10)}k`,
+        "-bufsize", `${Math.round(videoKbps * 2)}k`,
+        "-vf", "scale=w='min(1920,iw)':h=-2",
+        "-pix_fmt", "yuv420p",
+        "-c:a", "aac",
+        "-b:a", `${audioKbps}k`,
+        "-movflags", "+faststart",
+        outputName
+      ];
+
+      const exitCode = await engine.exec(args);
+      if (exitCode !== 0) {
+        throw new Error(`FFmpegの変換処理が終了コード ${exitCode} で終了しました。\n${lastLog}`);
+      }
+
+      setStatus("完成ファイルを取り出しています…");
+      const data = await engine.readFile(outputName);
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      const blob = new Blob([bytes], { type: "video/mp4" });
+      if (!blob.size) throw new Error("変換後ファイルが空でした。");
+
+      if (outputUrl) URL.revokeObjectURL(outputUrl);
+      outputUrl = URL.createObjectURL(blob);
+      $("download").href = outputUrl;
+      $("resultInfo").textContent =
+        `元動画: ${pretty(fileAtStart.size)} ／ 変換後: ${pretty(blob.size)} ／ 目標: ${limitMB} MB`;
+      $("result").style.display = "block";
+      $("progress").value = 100;
+      setStatus(blob.size <= limitMB * 1024 * 1024
+        ? "指定容量以内に収まりました！"
+        : "変換は完了しましたが、指定容量を超えています。目標容量を大きくするか、軽量プリセットを試してください。");
+
+    } catch (error) {
+      console.error(error);
+      const message = error && error.message ? error.message : String(error);
+      setStatus(`処理に失敗しました。\n原因: ${message}${lastLog ? `\n\n直近のFFmpegログ:\n${lastLog}` : ""}`);
+    } finally {
+      if (engine && inputName) {
+        try { await engine.deleteFile(inputName); } catch (_) {}
+      }
+      if (engine) {
+        try { await engine.deleteFile(outputName); } catch (_) {}
+      }
+      $("start").disabled = !selectedFile;
+    }
+  });
+
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch((error) => {
+        console.warn("Service Worker登録エラー:", error);
+      });
+    });
+  }
+})();
 </script>
 </body>
 </html>
