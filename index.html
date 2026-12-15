@@ -418,6 +418,17 @@
       const maxKbps = preset === "high" ? 5000 : preset === "small" ? 1200 : 2500;
       videoKbps = Math.min(videoKbps, maxKbps);
 
+      // 端末負荷と入力解像度に合わせて、出力サイズを決める。
+      // FFmpegのscaleフィルターには偶数サイズを指定する。
+      const maxWidth = memory.level === "high" ? 1280
+        : memory.level === "medium" ? 1600 : 1920;
+      const sourceWidth = Math.max(2, Math.floor(videoInfo.width || 1920));
+      const sourceHeight = Math.max(2, Math.floor(videoInfo.height || 1080));
+      const outputWidth = Math.max(2, Math.floor(Math.min(sourceWidth, maxWidth) / 2) * 2);
+      const outputHeight = Math.max(2, Math.floor((sourceHeight * outputWidth / sourceWidth) / 2) * 2);
+      const scaleFilter = `scale=${outputWidth}:${outputHeight}`;
+      addLog(`自動変換設定: ${scaleFilter}（入力 ${sourceWidth}×${sourceHeight}）`);
+
       setStatus(`圧縮中…\n動画の長さ: ${duration.toFixed(1)}秒\n推定映像ビットレート: ${videoKbps} kbps`);
       const args = [
         "-y",
