@@ -138,8 +138,11 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const FFMPEG_VERSION = "0.12.10";
-  const CORE_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${FFMPEG_VERSION}/dist/umd`;
+  // The custom Core was built from the FFmpeg.wasm commit that adds dav1d.
+  // Its package version is @ffmpeg/core 0.13.0; the matching wrapper in that
+  // source tree is @ffmpeg/ffmpeg 0.12.15.
+  const FFMPEG_VERSION = "0.12.15";
+  const CORE_BASE = new URL("./ffmpeg-core/", document.baseURI).href;
   const FFMPEG_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@${FFMPEG_VERSION}/dist/umd`;
 
   let selectedFile = null;
@@ -173,7 +176,10 @@
   }
 
   async function fetchAsBlobURL(url, mimeType) {
-    const response = await fetch(url, { cache: "force-cache" });
+    // Always revalidate same-origin custom Core files after a GitHub Pages update.
+    const resolvedURL = new URL(url, document.baseURI);
+    const cacheMode = resolvedURL.origin === location.origin ? "no-cache" : "force-cache";
+    const response = await fetch(resolvedURL.href, { cache: cacheMode });
     if (!response.ok) {
       throw new Error(`ファイル取得失敗: ${response.status} ${response.statusText}\n${url}`);
     }
@@ -260,11 +266,13 @@
       });
 
       setStatus("変換エンジン本体をダウンロードしています…");
-      coreBlobUrl = await fetchAsBlobURL(`${CORE_BASE}/ffmpeg-core.js`, "text/javascript");
+      coreBlobUrl = await fetchAsBlobURL(`${CORE_BASE}ffmpeg-core.js`, "text/javascript");
 
       setStatus("動画処理データをダウンロードしています…");
-      wasmBlobUrl = await fetchAsBlobURL(`${CORE_BASE}/ffmpeg-core.wasm`, "application/wasm");
+      wasmBlobUrl = await fetchAsBlobURL(`${CORE_BASE}ffmpeg-core.wasm`, "application/wasm");
 
+      addLog(`FFmpeg JavaScript API: @ffmpeg/ffmpeg ${FFMPEG_VERSION}`);
+      addLog("FFmpeg Core: ./ffmpeg-core/ffmpeg-core.js（リポジトリ内のAV1対応ビルド）");
       addLog("FFmpeg WebAssemblyを初期化しています…");
       await instance.load({ coreURL: coreBlobUrl, wasmURL: wasmBlobUrl });
 
@@ -355,6 +363,35 @@
     return `scale=${outW}:${outH}:flags=lanczos`;
   }
 
+  async function probeInput(engine, inputName) {
+    const before = diagnosticLines.length;
+    let probeExitCode = null;
+    try {
+      // -i without an output target normally exits non-zero after printing stream metadata.
+      probeExitCode = await engine.exec([
+        "-hide_banner", "-analyzeduration", "20M", "-probesize", "20M", "-i", inputName
+      ]);
+    } catch (error) {
+      addLog(`入力解析の終了情報: ${String(error).slice(0, 300)}`);
+    }
+
+    const output = diagnosticLines.slice(before).join("\n");
+    const codecMatch = output.match(/Video:\s*([a-zA-Z0-9_]+)/i);
+    const durationMatch = output.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/i);
+    const sizeMatch = output.match(/Video:.*?(\d{2,5})x(\d{2,5})/i);
+    const duration = durationMatch
+      ? Number(durationMatch[1]) * 3600 + Number(durationMatch[2]) * 60 + Number(durationMatch[3])
+      : NaN;
+
+    addLog(`FFmpeg入力解析終了コード: ${probeExitCode === null ? "例外終了（情報ログを確認）" : probeExitCode}`);
+    return {
+      videoCodec: codecMatch ? codecMatch[1].toLowerCase() : "unknown",
+      duration,
+      width: sizeMatch ? Number(sizeMatch[1]) : 0,
+      height: sizeMatch ? Number(sizeMatch[2]) : 0
+    };
+  }
+
   $("video").addEventListener("change", () => {
     selectedFile = $("video").files?.[0] || null;
     $("start").disabled = !selectedFile;
@@ -414,32 +451,20 @@
       await engine.writeFile(inputName, new Uint8Array(await fileAtStart.arrayBuffer()));
       addLog("動画ファイルの読み込み完了");
 
-      setStatus("動画情報を確認しています…");
-      let videoInfo = await getBrowserVideoInfo(fileAtStart);
+      setStatus("動画情報と映像コーデックを確認しています…");
+      const videoInfo = await getBrowserVideoInfo(fileAtStart);
+      const inputProbe = await probeInput(engine, inputName);
 
-      if (!Number.isFinite(videoInfo.duration)) {
-        addLog("ブラウザでの動画情報取得に失敗。FFmpegで解析を試みます。");
-        const before = diagnosticLines.length;
-        try {
-          await engine.exec(["-hide_banner", "-analyzeduration", "20M", "-probesize", "20M", "-i", inputName]);
-        } catch (_) {
-          // -iのみで出力先を指定しないため、終了コードが1になる場合がある。
-        }
+      if (!Number.isFinite(videoInfo.duration) && Number.isFinite(inputProbe.duration)) {
+        videoInfo.duration = inputProbe.duration;
+      }
+      if (!videoInfo.width && inputProbe.width) videoInfo.width = inputProbe.width;
+      if (!videoInfo.height && inputProbe.height) videoInfo.height = inputProbe.height;
 
-        const probeText = diagnosticLines.slice(before).join("\n");
-        const durationMatch = probeText.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/i);
-        const videoMatch = probeText.match(/Video:.*?(\d{2,5})x(\d{2,5})/i);
-
-        if (durationMatch) {
-          videoInfo.duration =
-            Number(durationMatch[1]) * 3600 +
-            Number(durationMatch[2]) * 60 +
-            Number(durationMatch[3]);
-        }
-        if (videoMatch) {
-          videoInfo.width = Number(videoMatch[1]);
-          videoInfo.height = Number(videoMatch[2]);
-        }
+      const isAV1Input = inputProbe.videoCodec === "av1" || inputProbe.videoCodec === "av01";
+      addLog(`入力映像コーデック: ${inputProbe.videoCodec}`);
+      if (isAV1Input) {
+        addLog("AV1入力を検出。ソフトウェアデコーダー libdav1d を明示して変換します。");
       }
 
       if (!Number.isFinite(videoInfo.duration) || videoInfo.duration <= 0) {
@@ -472,7 +497,9 @@
       const scaleFilter = chooseScaleFilter(videoInfo, memory);
       const encoderPreset = memory.level === "high" ? "ultrafast" : memory.level === "medium" ? "veryfast" : "fast";
 
-      addLog("入力デコーダー: FFmpeg自動選択");
+      addLog(isAV1Input
+        ? "入力デコーダー: libdav1d（AV1ソフトウェアデコード）"
+        : "入力デコーダー: FFmpeg自動選択");
       addLog("出力映像: H.264 (libx264)");
       addLog("出力音声: AAC");
       addLog(`出力設定: ${scaleFilter}, ${videoKbps} kbps`);
@@ -481,7 +508,13 @@
       const args = [
         "-y",
         "-hide_banner",
-        "-threads", "1",
+        "-threads", "1"
+      ];
+
+      // FFmpeg's native AV1 decoder may require hardware acceleration in this build.
+      // The custom Core includes dav1d, so force its software decoder for AV1 inputs.
+      if (isAV1Input) args.push("-c:v", "libdav1d");
+      args.push(
         "-i", inputName,
         "-map", "0:v:0",
         "-map", "0:a?",
@@ -499,7 +532,7 @@
         "-movflags", "+faststart",
         "-max_muxing_queue_size", "1024",
         outputName
-      ];
+      );
 
       addLog("---- 変換コマンド ----");
       addLog(args.join(" "));
