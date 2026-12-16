@@ -80,6 +80,9 @@
     .status { min-height:1.5em; margin-top:10px; color:#365a79; overflow-wrap:anywhere; white-space:pre-wrap; }
     .result { display:none; }
     .download { display:inline-block; color:#3979ae; margin-top:12px; font-weight:750; }
+    .log-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+    .log-actions button { margin-top:0; padding:10px 12px; }
+    .log-action-status { min-height:1.4em; margin:7px 0 0; color:#52718d; font-size:.86rem; }
     .warning { border-left:3px solid #9bbfdf; padding-left:12px; }
     @media(max-width:560px){ .row{grid-template-columns:1fr} main{padding-top:22px} }
   </style>
@@ -115,6 +118,11 @@
     <div id="status" class="status" role="status" aria-live="polite"></div>
     <details id="logPanel" class="small" style="margin-top:12px">
       <summary>詳細ログ（トラブル時の確認用）</summary>
+      <div class="log-actions">
+        <button id="copyLog" type="button">📋 ログをコピー</button>
+        <button id="saveLog" type="button">💾 ログを保存</button>
+      </div>
+      <p id="logActionStatus" class="log-action-status" aria-live="polite"></p>
       <pre id="logOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#f4f8fc;border:1px solid #c9dced;border-radius:10px;padding:10px">まだログはありません。</pre>
     </details>
   </section>
@@ -155,6 +163,9 @@
   let wasmBlobUrl = null;
   let diagnosticLines = [];
   let lastLog = "";
+  let lastProgressAt = 0;
+  let lastProgressValue = -1;
+  let lastProgressLogAt = 0;
 
   function addLog(message) {
     const line = String(message ?? "").trim();
@@ -259,9 +270,17 @@
         }
       });
 
-      instance.on("progress", ({ progress }) => {
-        if (Number.isFinite(progress)) {
-          $("progress").value = Math.max(0, Math.min(99, Math.round(progress * 100)));
+      instance.on("progress", ({ progress, time }) => {
+        if (Number.isFinite(progress) && progress >= 0) {
+          const percent = Math.max(0, Math.min(99, Math.round(progress * 100)));
+          $("progress").value = percent;
+          lastProgressAt = Date.now();
+          if (percent !== lastProgressValue || Date.now() - lastProgressLogAt >= 5000) {
+            addLog(`進捗イベント: ${percent}%${Number.isFinite(time) ? ` / 時刻 ${time} ms` : ""}`);
+            lastProgressValue = percent;
+            lastProgressLogAt = Date.now();
+          }
+          setStatus(`圧縮中… ${percent}%`);
         }
       });
 
@@ -392,6 +411,47 @@
     };
   }
 
+  function getLogText() {
+    return diagnosticLines.length ? diagnosticLines.join("\n") : "まだログはありません。";
+  }
+
+  $("copyLog").addEventListener("click", async () => {
+    const text = getLogText();
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const helper = document.createElement("textarea");
+        helper.value = text;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        const copied = document.execCommand("copy");
+        helper.remove();
+        if (!copied) throw new Error("コピー機能を利用できませんでした");
+      }
+      $("logActionStatus").textContent = "ログをコピーしたよ！そのままチャットに貼り付けられます。";
+    } catch (error) {
+      $("logActionStatus").textContent = `コピーできませんでした。ログ欄を長押しして選択してください。`;
+      addLog(`ログコピー機能のエラー: ${String(error).slice(0, 200)}`);
+    }
+  });
+
+  $("saveLog").addEventListener("click", () => {
+    const blob = new Blob([getLogText()], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `video-conversion-log-${new Date().toISOString().replace(/[:.]/g, "-")}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $("logActionStatus").textContent = "ログファイルを保存したよ！";
+  });
+
   $("video").addEventListener("change", () => {
     selectedFile = $("video").files?.[0] || null;
     $("start").disabled = !selectedFile;
@@ -427,7 +487,11 @@
     diagnosticLines = [];
     lastLog = "";
     $("logOutput").textContent = "ログを記録しています…";
+    $("logActionStatus").textContent = "";
     $("logPanel").open = true;
+    lastProgressAt = Date.now();
+    lastProgressValue = -1;
+    lastProgressLogAt = 0;
 
     let inputName = "";
     const outputName = "discord-optimized.mp4";
@@ -508,6 +572,8 @@
       const args = [
         "-y",
         "-hide_banner",
+        "-stats",
+        "-stats_period", "1",
         "-threads", "1"
       ];
 
@@ -536,10 +602,28 @@
 
       addLog("---- 変換コマンド ----");
       addLog(args.join(" "));
-      setStatus(`圧縮中…\n動画の長さ: ${duration.toFixed(1)}秒\n推定映像ビットレート: ${videoKbps} kbps`);
+      setStatus(`圧縮中… 進捗イベントを待っています。\n動画の長さ: ${duration.toFixed(1)}秒\n推定映像ビットレート: ${videoKbps} kbps`);
 
+      addLog("FFmpeg exec() を開始しました。進捗イベントとログを監視します。");
+      lastProgressAt = Date.now();
+      watchdogTimer = setInterval(() => {
+        const quietSeconds = Math.floor((Date.now() - lastProgressAt) / 1000);
+        if (quietSeconds > 0 && quietSeconds % 15 === 0) {
+          addLog(`監視: 進捗イベントを${quietSeconds}秒間待っています。処理停止とは限りません。`);
+        }
+        if (quietSeconds >= 45 && quietSeconds % 15 === 0) {
+          $("logActionStatus").textContent = "進捗が45秒以上確認できていません。ログをコピーして診断できます。";
+        }
+      }, 1000);
+
+      const execStartedAt = Date.now();
       const exitCode = await engine.exec(args);
+      if (watchdogTimer) {
+        clearInterval(watchdogTimer);
+        watchdogTimer = null;
+      }
       addLog(`FFmpeg終了コード: ${exitCode}`);
+      addLog(`エンコード処理時間: ${((Date.now() - execStartedAt) / 1000).toFixed(1)}秒`);
 
       if (exitCode !== 0) {
         throw new Error(`FFmpegの変換処理が終了コード ${exitCode} で終了しました。`);
@@ -576,6 +660,7 @@
       setStatus(`処理に失敗しました。\n原因: ${message}${lastLog ? `\n\n直近のログ:\n${lastLog}` : ""}`);
 
     } finally {
+      if (watchdogTimer) clearInterval(watchdogTimer);
       if (engine && inputName) {
         try { await engine.deleteFile(inputName); } catch (_) {}
       }
