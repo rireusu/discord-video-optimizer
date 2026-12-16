@@ -10,71 +10,34 @@
   <style>
     :root {
       color-scheme: light;
-      --bg:#eaf3fb;
-      --panel:rgba(255,255,255,.88);
-      --line:#c9dced;
-      --accent:#8bbce8;
-      --accent-deep:#4f83b5;
-      --text:#26394d;
-      --muted:#6e8298;
+      --bg:#eaf3fb; --panel:rgba(255,255,255,.88); --line:#c9dced;
+      --accent:#8bbce8; --accent-deep:#4f83b5; --text:#26394d; --muted:#6e8298;
     }
     * { box-sizing:border-box }
     body {
-      margin:0;
-      font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
-      background:
-        radial-gradient(ellipse at 12% 4%,rgba(255,255,255,.98),transparent 38%),
-        radial-gradient(ellipse at 90% 20%,rgba(196,224,247,.75),transparent 42%),
-        linear-gradient(155deg,#f7fbff 0%,#e8f2fb 48%,#dceaf7 100%);
-      color:var(--text);
-      min-height:100vh;
+      margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+      background:radial-gradient(ellipse at 12% 4%,rgba(255,255,255,.98),transparent 38%),
+      radial-gradient(ellipse at 90% 20%,rgba(196,224,247,.75),transparent 42%),
+      linear-gradient(155deg,#f7fbff 0%,#e8f2fb 48%,#dceaf7 100%);
+      color:var(--text); min-height:100vh;
     }
     main { width:min(760px,100%); margin:auto; padding:28px 18px 48px; }
     h1 { font-size:1.65rem; margin:0 0 8px; color:#294968; }
     h2 { color:#315779; }
     .sub { color:var(--muted); margin:0 0 22px; line-height:1.6; }
-    .card {
-      background:var(--panel);
-      border:1px solid rgba(190,213,234,.9);
-      border-radius:20px;
-      padding:20px;
-      margin:14px 0;
-      box-shadow:0 12px 34px rgba(83,122,157,.12);
-      backdrop-filter:blur(10px);
-    }
+    .card { background:var(--panel); border:1px solid rgba(190,213,234,.9); border-radius:20px;
+      padding:20px; margin:14px 0; box-shadow:0 12px 34px rgba(83,122,157,.12); backdrop-filter:blur(10px); }
     label { display:block; font-weight:700; margin:12px 0 7px; color:#345675; }
     input,select,button { font:inherit; }
-    input[type=file], input[type=number], select {
-      width:100%;
-      background:#f8fbff;
-      color:#26394d;
-      border:1px solid #c5d9eb;
-      border-radius:11px;
-      padding:12px;
-    }
-    input[type=file]::file-selector-button {
-      background:#dcecf9;
-      color:#315779;
-      border:0;
-      border-radius:7px;
-      padding:8px 12px;
-      margin-right:8px;
-      font-weight:650;
-    }
+    input[type=file], input[type=number], select { width:100%; background:#f8fbff; color:#26394d;
+      border:1px solid #c5d9eb; border-radius:11px; padding:12px; }
+    input[type=file]::file-selector-button { background:#dcecf9; color:#315779; border:0;
+      border-radius:7px; padding:8px 12px; margin-right:8px; font-weight:650; }
     .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
     .hint,.small { color:var(--muted); font-size:.9rem; line-height:1.65; }
-    button {
-      border:1px solid #82b2df;
-      border-radius:12px;
-      padding:13px 17px;
-      font-weight:750;
-      cursor:pointer;
-      background:linear-gradient(135deg,#a9d2f3,#78aee0);
-      color:#173b5c;
-      width:100%;
-      margin-top:14px;
-      box-shadow:0 5px 14px rgba(94,145,190,.18);
-    }
+    button { border:1px solid #82b2df; border-radius:12px; padding:13px 17px; font-weight:750;
+      cursor:pointer; background:linear-gradient(135deg,#a9d2f3,#78aee0); color:#173b5c;
+      width:100%; margin-top:14px; box-shadow:0 5px 14px rgba(94,145,190,.18); }
     button:disabled { opacity:.48; cursor:not-allowed; box-shadow:none; }
     progress { width:100%; height:12px; accent-color:#6fa9dc; margin-top:12px; }
     .status { min-height:1.5em; margin-top:10px; color:#365a79; overflow-wrap:anywhere; white-space:pre-wrap; }
@@ -91,81 +54,50 @@
 <main>
   <h1>🎬 Discord動画最適化</h1>
   <p class="sub">動画を端末内でMP4に変換・圧縮して、指定した容量以内を目指します。</p>
-
   <section class="card">
     <label for="video">1. 動画を選択</label>
     <input id="video" type="file" accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v,.3gp,.ts,.mts">
     <p id="fileInfo" class="hint">動画ファイルを選ぶと元の容量が表示されます。</p>
-
     <div class="row">
-      <div>
-        <label for="limit">2. 目標容量（MB）</label>
-        <input id="limit" type="number" min="1" max="2048" step="1" value="24">
-      </div>
-      <div>
-        <label for="quality">3. 画質プリセット</label>
-        <select id="quality">
-          <option value="high">高画質</option>
-          <option value="standard" selected>標準</option>
-          <option value="small">軽量</option>
-        </select>
+      <div><label for="limit">2. 目標容量（MB）</label><input id="limit" type="number" min="1" max="2048" step="1" value="24"></div>
+      <div><label for="quality">3. 画質プリセット</label>
+        <select id="quality"><option value="high">高画質</option><option value="standard" selected>標準</option><option value="small">軽量</option></select>
       </div>
     </div>
-
     <p class="hint">指定値より少し小さくなるよう、約5%の余裕を持たせて計算します。</p>
     <button id="start" disabled>圧縮してMP4を作成</button>
     <progress id="progress" max="100" value="0" hidden></progress>
     <div id="status" class="status" role="status" aria-live="polite"></div>
     <details id="logPanel" class="small" style="margin-top:12px">
       <summary>詳細ログ（トラブル時の確認用）</summary>
-      <div class="log-actions">
-        <button id="copyLog" type="button">📋 ログをコピー</button>
-        <button id="saveLog" type="button">💾 ログを保存</button>
-      </div>
+      <div class="log-actions"><button id="copyLog" type="button">📋 ログをコピー</button><button id="saveLog" type="button">💾 ログを保存</button></div>
       <p id="logActionStatus" class="log-action-status" aria-live="polite"></p>
       <pre id="logOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#f4f8fc;border:1px solid #c9dced;border-radius:10px;padding:10px">まだログはありません。</pre>
     </details>
   </section>
-
   <section id="result" class="card result">
-    <h2>完成！</h2>
-    <p id="resultInfo"></p>
+    <h2>完成！</h2><p id="resultInfo"></p>
     <a id="download" class="download" download="discord-optimized.mp4">MP4を保存</a>
     <p class="small">保存した動画をDiscordの添付画面から選んで送信してください。</p>
   </section>
-
   <section class="card">
     <h2>使い方・注意</h2>
     <p class="small">動画処理はブラウザ内のFFmpeg WebAssemblyで行います。動画本体をこのアプリのサーバーへアップロードする仕組みはありません。初回は変換エンジンの読み込みにインターネット接続が必要です。</p>
     <p class="small warning">入力はFFmpegビルドに含まれるデコーダーの範囲で複数コーデックに対応し、出力は互換性を重視したMP4（H.264/AAC）です。すべての形式の読み込みを保証するものではありません。メモリ検知は端末情報・動画容量・解像度などからの推定で、実際の空きメモリを直接測定するものではありません。負荷が高い場合は解像度やエンコード速度を自動調整します。指定容量以内を保証するものではないため、完成後の容量を確認してください。</p>
   </section>
 </main>
-
 <script>
 (() => {
   "use strict";
-
   const $ = (id) => document.getElementById(id);
-  // The custom Core was built from the FFmpeg.wasm commit that adds dav1d.
-  // Its package version is @ffmpeg/core 0.13.0; the matching wrapper in that
-  // source tree is @ffmpeg/ffmpeg 0.12.15.
   const FFMPEG_VERSION = "0.12.15";
   const CORE_BASE = new URL("./ffmpeg-core/", document.baseURI).href;
   const FFMPEG_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@${FFMPEG_VERSION}/dist/umd`;
-
-  let selectedFile = null;
-  let ffmpeg = null;
-  let enginePromise = null;
-  let outputUrl = null;
-  let workerBlobUrl = null;
-  let wrapperBlobUrl = null;
-  let coreBlobUrl = null;
-  let wasmBlobUrl = null;
-  let diagnosticLines = [];
-  let lastLog = "";
-  let lastProgressAt = 0;
-  let lastProgressValue = -1;
-  let lastProgressLogAt = 0;
+  let selectedFile = null, ffmpeg = null, enginePromise = null, outputUrl = null;
+  let workerBlobUrl = null, wrapperBlobUrl = null, coreBlobUrl = null, wasmBlobUrl = null;
+  let diagnosticLines = [], lastLog = "", lastProgressAt = 0, lastProgressValue = -1, lastProgressLogAt = 0;
+  // 修正: strict modeで未宣言変数に代入しないよう、監視タイマーを宣言する。
+  let watchdogTimer = null;
 
   function addLog(message) {
     const line = String(message ?? "").trim();
@@ -175,25 +107,16 @@
     lastLog = line.slice(0, 1000);
     $("logOutput").textContent = diagnosticLines.join("\n");
   }
-
   function pretty(bytes) {
-    return bytes < 1024 * 1024
-      ? (bytes / 1024).toFixed(1) + " KB"
-      : (bytes / 1024 / 1024).toFixed(2) + " MB";
+    return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + " KB" : (bytes / 1024 / 1024).toFixed(2) + " MB";
   }
-
-  function setStatus(message) {
-    $("status").textContent = message;
-  }
+  function setStatus(message) { $("status").textContent = message; }
 
   async function fetchAsBlobURL(url, mimeType) {
-    // Always revalidate same-origin custom Core files after a GitHub Pages update.
     const resolvedURL = new URL(url, document.baseURI);
     const cacheMode = resolvedURL.origin === location.origin ? "no-cache" : "force-cache";
     const response = await fetch(resolvedURL.href, { cache: cacheMode });
-    if (!response.ok) {
-      throw new Error(`ファイル取得失敗: ${response.status} ${response.statusText}\n${url}`);
-    }
+    if (!response.ok) throw new Error(`ファイル取得失敗: ${response.status} ${response.statusText}\n${url}`);
     const blob = await response.blob();
     return URL.createObjectURL(new Blob([blob], { type: mimeType }));
   }
@@ -201,481 +124,260 @@
   async function loadFFmpegWrapper() {
     const workerUrl = `${FFMPEG_BASE}/814.ffmpeg.js`;
     const wrapperUrl = `${FFMPEG_BASE}/ffmpeg.js`;
-
     addLog("FFmpeg Workerを取得しています…");
     workerBlobUrl = await fetchAsBlobURL(workerUrl, "text/javascript");
-
     const response = await fetch(wrapperUrl, { cache: "force-cache" });
-    if (!response.ok) {
-      throw new Error(`FFmpeg本体の取得に失敗しました: HTTP ${response.status}`);
-    }
-
+    if (!response.ok) throw new Error(`FFmpeg本体の取得に失敗しました: HTTP ${response.status}`);
     let source = await response.text();
     const patterns = [
       /new Worker\(new URL\(e\.p\+e\.u\(814\),e\.b\),\{type:void 0\}\)/,
       /new Worker\(new URL\(e\.p\+e\.u\(814\),e\.b\)\)/,
       /new Worker\(new URL\(e\.u\(814\),e\.b\),\{type:void 0\}\)/
     ];
-
     let patched = false;
     for (const pattern of patterns) {
       if (pattern.test(source)) {
-        source = source.replace(
-          pattern,
-          `new Worker(window.__DISCORD_FFMPEG_WORKER_URL,{type:void 0})`
-        );
-        patched = true;
-        break;
+        source = source.replace(pattern, `new Worker(window.__DISCORD_FFMPEG_WORKER_URL,{type:void 0})`);
+        patched = true; break;
       }
     }
-
-    if (!patched) {
-      throw new Error("FFmpeg Workerの起動部分を特定できませんでした。ライブラリの構成が変わった可能性があります。");
-    }
-
+    if (!patched) throw new Error("FFmpeg Workerの起動部分を特定できませんでした。ライブラリの構成が変わった可能性があります。");
     window.__DISCORD_FFMPEG_WORKER_URL = workerBlobUrl;
     wrapperBlobUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
-
     await new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = wrapperBlobUrl;
-      script.onload = resolve;
+      script.src = wrapperBlobUrl; script.onload = resolve;
       script.onerror = () => reject(new Error("FFmpeg JavaScriptの読み込みに失敗しました。"));
       document.head.appendChild(script);
     });
-
-    if (!window.FFmpegWASM || !window.FFmpegWASM.FFmpeg) {
-      throw new Error("FFmpegのAPIが見つかりませんでした。");
-    }
+    if (!window.FFmpegWASM || !window.FFmpegWASM.FFmpeg) throw new Error("FFmpegのAPIが見つかりませんでした。");
     addLog("FFmpeg JavaScriptの読み込み完了");
   }
 
   async function getEngine() {
     if (ffmpeg) return ffmpeg;
     if (enginePromise) return enginePromise;
-
     enginePromise = (async () => {
       setStatus("変換エンジンを準備しています（初回は時間がかかります）…");
       await loadFFmpegWrapper();
-
       const { FFmpeg } = window.FFmpegWASM;
       const instance = new FFmpeg();
-
       instance.on("log", ({ message }) => {
         if (message) {
           addLog(`[FFmpeg] ${message}`);
-          if (/error|invalid|failed|unsupported|not found|aborted/i.test(message)) {
-            setStatus(`FFmpegログ:\n${String(message).slice(0, 1000)}`);
-          }
+          if (/error|invalid|failed|unsupported|not found|aborted/i.test(message)) setStatus(`FFmpegログ:\n${String(message).slice(0, 1000)}`);
         }
       });
-
       instance.on("progress", ({ progress, time }) => {
         if (Number.isFinite(progress) && progress >= 0) {
           const percent = Math.max(0, Math.min(99, Math.round(progress * 100)));
-          $("progress").value = percent;
-          lastProgressAt = Date.now();
+          $("progress").value = percent; lastProgressAt = Date.now();
           if (percent !== lastProgressValue || Date.now() - lastProgressLogAt >= 5000) {
             addLog(`進捗イベント: ${percent}%${Number.isFinite(time) ? ` / 時刻 ${time} ms` : ""}`);
-            lastProgressValue = percent;
-            lastProgressLogAt = Date.now();
+            lastProgressValue = percent; lastProgressLogAt = Date.now();
           }
           setStatus(`圧縮中… ${percent}%`);
         }
       });
-
       setStatus("変換エンジン本体をダウンロードしています…");
       coreBlobUrl = await fetchAsBlobURL(`${CORE_BASE}ffmpeg-core.js`, "text/javascript");
-
       setStatus("動画処理データをダウンロードしています…");
       wasmBlobUrl = await fetchAsBlobURL(`${CORE_BASE}ffmpeg-core.wasm`, "application/wasm");
-
       addLog(`FFmpeg JavaScript API: @ffmpeg/ffmpeg ${FFMPEG_VERSION}`);
       addLog("FFmpeg Core: ./ffmpeg-core/ffmpeg-core.js（リポジトリ内のAV1対応ビルド）");
       addLog("FFmpeg WebAssemblyを初期化しています…");
       await instance.load({ coreURL: coreBlobUrl, wasmURL: wasmBlobUrl });
-
-      ffmpeg = instance;
-      addLog("FFmpegの初期化が完了しました。");
+      ffmpeg = instance; addLog("FFmpegの初期化が完了しました。");
       return instance;
     })();
-
-    try {
-      return await enginePromise;
-    } catch (error) {
-      enginePromise = null;
-      throw error;
-    }
+    try { return await enginePromise; }
+    catch (error) { enginePromise = null; throw error; }
   }
 
   function getBrowserVideoInfo(file) {
     return new Promise((resolve) => {
-      const probe = document.createElement("video");
-      const url = URL.createObjectURL(file);
+      const probe = document.createElement("video"), url = URL.createObjectURL(file);
       probe.preload = "metadata";
       probe.onloadedmetadata = () => {
-        const info = {
-          duration: Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : NaN,
-          width: probe.videoWidth || 0,
-          height: probe.videoHeight || 0
-        };
-        URL.revokeObjectURL(url);
-        resolve(info);
+        const info = { duration: Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : NaN,
+          width: probe.videoWidth || 0, height: probe.videoHeight || 0 };
+        URL.revokeObjectURL(url); resolve(info);
       };
-      probe.onerror = () => {
-        URL.revokeObjectURL(url);
-        resolve({ duration: NaN, width: 0, height: 0 });
-      };
+      probe.onerror = () => { URL.revokeObjectURL(url); resolve({ duration: NaN, width: 0, height: 0 }); };
       probe.src = url;
     });
   }
 
   function assessMemoryRisk(file, info) {
-    const deviceGB = Number(navigator.deviceMemory) || 0;
-    const pixels = info.width * info.height;
-    const duration = Number.isFinite(info.duration) ? info.duration : 0;
-    const reasons = [];
+    const deviceGB = Number(navigator.deviceMemory) || 0, pixels = info.width * info.height;
+    const duration = Number.isFinite(info.duration) ? info.duration : 0, reasons = [];
     let level = "low";
-
-    if (deviceGB && deviceGB <= 2) {
-      level = "high";
-      reasons.push(`端末メモリの目安が${deviceGB}GB`);
-    } else if (deviceGB && deviceGB <= 4) {
-      level = "medium";
-      reasons.push(`端末メモリの目安が${deviceGB}GB`);
-    }
-
+    if (deviceGB && deviceGB <= 2) { level = "high"; reasons.push(`端末メモリの目安が${deviceGB}GB`); }
+    else if (deviceGB && deviceGB <= 4) { level = "medium"; reasons.push(`端末メモリの目安が${deviceGB}GB`); }
     if (file.size >= 250 * 1024 * 1024 || (file.size >= 120 * 1024 * 1024 && duration > 300)) {
-      level = "high";
-      reasons.push("動画ファイルが大きい");
-    } else if (file.size >= 80 * 1024 * 1024 && level === "low") {
-      level = "medium";
-      reasons.push("動画ファイルがやや大きい");
-    }
-
-    if (pixels >= 3840 * 2160) {
-      level = "high";
-      reasons.push("4K以上の高解像度");
-    } else if (pixels >= 2560 * 1440 && level === "low") {
-      level = "medium";
-      reasons.push("高解像度動画");
-    }
-
-    if (duration > 900) {
-      level = "high";
-      reasons.push("動画が15分を超える");
-    } else if (duration > 600 && level === "low") {
-      level = "medium";
-      reasons.push("動画が10分を超える");
-    }
-
+      level = "high"; reasons.push("動画ファイルが大きい");
+    } else if (file.size >= 80 * 1024 * 1024 && level === "low") { level = "medium"; reasons.push("動画ファイルがやや大きい"); }
+    if (pixels >= 3840 * 2160) { level = "high"; reasons.push("4K以上の高解像度"); }
+    else if (pixels >= 2560 * 1440 && level === "low") { level = "medium"; reasons.push("高解像度動画"); }
+    if (duration > 900) { level = "high"; reasons.push("動画が15分を超える"); }
+    else if (duration > 600 && level === "low") { level = "medium"; reasons.push("動画が10分を超える"); }
     return { level, reasons, deviceGB };
   }
 
   function chooseScaleFilter(info, memory) {
-    const width = Math.max(2, info.width || 1280);
-    const height = Math.max(2, info.height || 720);
+    const width = Math.max(2, info.width || 1280), height = Math.max(2, info.height || 720);
     const maxSide = memory.level === "high" ? 1280 : memory.level === "medium" ? 1600 : 1920;
     const ratio = Math.min(1, maxSide / Math.max(width, height));
-    const outW = Math.max(2, Math.floor(width * ratio / 2) * 2);
-    const outH = Math.max(2, Math.floor(height * ratio / 2) * 2);
+    const outW = Math.max(2, Math.floor(width * ratio / 2) * 2), outH = Math.max(2, Math.floor(height * ratio / 2) * 2);
     return `scale=${outW}:${outH}:flags=lanczos`;
   }
 
   async function probeInput(engine, inputName) {
-    const before = diagnosticLines.length;
-    let probeExitCode = null;
+    const before = diagnosticLines.length; let probeExitCode = null;
     try {
-      // -i without an output target normally exits non-zero after printing stream metadata.
-      probeExitCode = await engine.exec([
-        "-hide_banner", "-analyzeduration", "20M", "-probesize", "20M", "-i", inputName
-      ]);
-    } catch (error) {
-      addLog(`入力解析の終了情報: ${String(error).slice(0, 300)}`);
-    }
-
+      probeExitCode = await engine.exec(["-hide_banner", "-analyzeduration", "20M", "-probesize", "20M", "-i", inputName]);
+    } catch (error) { addLog(`入力解析の終了情報: ${String(error).slice(0, 300)}`); }
     const output = diagnosticLines.slice(before).join("\n");
     const codecMatch = output.match(/Video:\s*([a-zA-Z0-9_]+)/i);
     const durationMatch = output.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/i);
     const sizeMatch = output.match(/Video:.*?(\d{2,5})x(\d{2,5})/i);
-    const duration = durationMatch
-      ? Number(durationMatch[1]) * 3600 + Number(durationMatch[2]) * 60 + Number(durationMatch[3])
-      : NaN;
-
+    const duration = durationMatch ? Number(durationMatch[1]) * 3600 + Number(durationMatch[2]) * 60 + Number(durationMatch[3]) : NaN;
     addLog(`FFmpeg入力解析終了コード: ${probeExitCode === null ? "例外終了（情報ログを確認）" : probeExitCode}`);
-    return {
-      videoCodec: codecMatch ? codecMatch[1].toLowerCase() : "unknown",
-      duration,
-      width: sizeMatch ? Number(sizeMatch[1]) : 0,
-      height: sizeMatch ? Number(sizeMatch[2]) : 0
-    };
+    return { videoCodec: codecMatch ? codecMatch[1].toLowerCase() : "unknown", duration,
+      width: sizeMatch ? Number(sizeMatch[1]) : 0, height: sizeMatch ? Number(sizeMatch[2]) : 0 };
   }
 
-  function getLogText() {
-    return diagnosticLines.length ? diagnosticLines.join("\n") : "まだログはありません。";
-  }
-
+  function getLogText() { return diagnosticLines.length ? diagnosticLines.join("\n") : "まだログはありません。"; }
   $("copyLog").addEventListener("click", async () => {
     const text = getLogText();
     try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const helper = document.createElement("textarea");
-        helper.value = text;
-        helper.setAttribute("readonly", "");
-        helper.style.position = "fixed";
-        helper.style.opacity = "0";
-        document.body.appendChild(helper);
-        helper.select();
-        const copied = document.execCommand("copy");
-        helper.remove();
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+      else {
+        const helper = document.createElement("textarea"); helper.value = text; helper.setAttribute("readonly", "");
+        helper.style.position = "fixed"; helper.style.opacity = "0"; document.body.appendChild(helper);
+        helper.select(); const copied = document.execCommand("copy"); helper.remove();
         if (!copied) throw new Error("コピー機能を利用できませんでした");
       }
       $("logActionStatus").textContent = "ログをコピーしたよ！そのままチャットに貼り付けられます。";
     } catch (error) {
-      $("logActionStatus").textContent = `コピーできませんでした。ログ欄を長押しして選択してください。`;
+      $("logActionStatus").textContent = "コピーできませんでした。ログ欄を長押しして選択してください。";
       addLog(`ログコピー機能のエラー: ${String(error).slice(0, 200)}`);
     }
   });
-
   $("saveLog").addEventListener("click", () => {
-    const blob = new Blob([getLogText()], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
+    const blob = new Blob([getLogText()], { type: "text/plain;charset=utf-8" }), url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url;
     link.download = `video-conversion-log-${new Date().toISOString().replace(/[:.]/g, "-")}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     $("logActionStatus").textContent = "ログファイルを保存したよ！";
   });
 
   $("video").addEventListener("change", () => {
-    selectedFile = $("video").files?.[0] || null;
-    $("start").disabled = !selectedFile;
-    $("result").style.display = "none";
-
-    if (outputUrl) URL.revokeObjectURL(outputUrl);
-    outputUrl = null;
-
-    $("fileInfo").textContent = selectedFile
-      ? `${selectedFile.name} / ${pretty(selectedFile.size)}`
-      : "動画ファイルを選ぶと元の容量が表示されます。";
-
-    setStatus("");
-    $("progress").hidden = true;
-    $("progress").value = 0;
+    selectedFile = $("video").files?.[0] || null; $("start").disabled = !selectedFile; $("result").style.display = "none";
+    if (outputUrl) URL.revokeObjectURL(outputUrl); outputUrl = null;
+    $("fileInfo").textContent = selectedFile ? `${selectedFile.name} / ${pretty(selectedFile.size)}` : "動画ファイルを選ぶと元の容量が表示されます。";
+    setStatus(""); $("progress").hidden = true; $("progress").value = 0;
   });
 
   $("start").addEventListener("click", async () => {
     if (!selectedFile) return;
-
-    const fileAtStart = selectedFile;
-    const limitMB = Number($("limit").value);
-
-    if (!Number.isFinite(limitMB) || limitMB < 1 || limitMB > 2048) {
-      setStatus("目標容量は1〜2048MBで入力してください。");
-      return;
-    }
-
-    $("start").disabled = true;
-    $("progress").hidden = false;
-    $("progress").value = 0;
-    $("result").style.display = "none";
-    diagnosticLines = [];
-    lastLog = "";
-    $("logOutput").textContent = "ログを記録しています…";
-    $("logActionStatus").textContent = "";
-    $("logPanel").open = true;
-    lastProgressAt = Date.now();
-    lastProgressValue = -1;
-    lastProgressLogAt = 0;
-
-    let inputName = "";
-    const outputName = "discord-optimized.mp4";
-    let engine = null;
-
+    const fileAtStart = selectedFile, limitMB = Number($("limit").value);
+    if (!Number.isFinite(limitMB) || limitMB < 1 || limitMB > 2048) { setStatus("目標容量は1〜2048MBで入力してください。"); return; }
+    $("start").disabled = true; $("progress").hidden = false; $("progress").value = 0; $("result").style.display = "none";
+    diagnosticLines = []; lastLog = ""; $("logOutput").textContent = "ログを記録しています…";
+    $("logActionStatus").textContent = ""; $("logPanel").open = true;
+    lastProgressAt = Date.now(); lastProgressValue = -1; lastProgressLogAt = 0;
+    let inputName = ""; const outputName = "discord-optimized.mp4"; let engine = null;
     try {
-      addLog("===== 変換開始 =====");
-      addLog(`入力ファイル: ${fileAtStart.name}`);
-      addLog(`ファイル容量: ${pretty(fileAtStart.size)}`);
-
+      addLog("===== 変換開始 ====="); addLog(`入力ファイル: ${fileAtStart.name}`); addLog(`ファイル容量: ${pretty(fileAtStart.size)}`);
       engine = await getEngine();
-      if (selectedFile !== fileAtStart) {
-        throw new Error("処理中に選択ファイルが変更されました。最初からやり直してください。");
-      }
-
-      const ext = (fileAtStart.name.split(".").pop() || "mp4")
-        .replace(/[^a-z0-9]/gi, "").toLowerCase() || "mp4";
+      if (selectedFile !== fileAtStart) throw new Error("処理中に選択ファイルが変更されました。最初からやり直してください。");
+      const ext = (fileAtStart.name.split(".").pop() || "mp4").replace(/[^a-z0-9]/gi, "").toLowerCase() || "mp4";
       inputName = `input.${ext}`;
-
       setStatus("動画を変換エンジンに読み込んでいます…");
       await engine.writeFile(inputName, new Uint8Array(await fileAtStart.arrayBuffer()));
       addLog("動画ファイルの読み込み完了");
-
       setStatus("動画情報と映像コーデックを確認しています…");
-      const videoInfo = await getBrowserVideoInfo(fileAtStart);
-      const inputProbe = await probeInput(engine, inputName);
-
-      if (!Number.isFinite(videoInfo.duration) && Number.isFinite(inputProbe.duration)) {
-        videoInfo.duration = inputProbe.duration;
-      }
+      const videoInfo = await getBrowserVideoInfo(fileAtStart), inputProbe = await probeInput(engine, inputName);
+      if (!Number.isFinite(videoInfo.duration) && Number.isFinite(inputProbe.duration)) videoInfo.duration = inputProbe.duration;
       if (!videoInfo.width && inputProbe.width) videoInfo.width = inputProbe.width;
       if (!videoInfo.height && inputProbe.height) videoInfo.height = inputProbe.height;
-
       const isAV1Input = inputProbe.videoCodec === "av1" || inputProbe.videoCodec === "av01";
       addLog(`入力映像コーデック: ${inputProbe.videoCodec}`);
-      if (isAV1Input) {
-        addLog("AV1入力を検出。ソフトウェアデコーダー libdav1d を明示して変換します。");
-      }
-
-      if (!Number.isFinite(videoInfo.duration) || videoInfo.duration <= 0) {
+      if (isAV1Input) addLog("AV1入力を検出。ソフトウェアデコーダー libdav1d を明示して変換します。");
+      if (!Number.isFinite(videoInfo.duration) || videoInfo.duration <= 0)
         throw new Error("動画の再生時間を読み取れませんでした。FFmpegが入力形式に対応していないか、ファイルが破損している可能性があります。");
-      }
-
-      videoInfo.width = videoInfo.width || 1280;
-      videoInfo.height = videoInfo.height || 720;
-
+      videoInfo.width = videoInfo.width || 1280; videoInfo.height = videoInfo.height || 720;
       const duration = videoInfo.duration;
       addLog(`動画情報: ${videoInfo.width}×${videoInfo.height}, ${duration.toFixed(1)}秒, ${pretty(fileAtStart.size)}`);
-
-      const memory = assessMemoryRisk(fileAtStart, videoInfo);
-      const memoryLabel = memory.level === "high" ? "高" : memory.level === "medium" ? "中" : "低";
+      const memory = assessMemoryRisk(fileAtStart, videoInfo), memoryLabel = memory.level === "high" ? "高" : memory.level === "medium" ? "中" : "低";
       addLog(`メモリ負荷の推定: ${memoryLabel}${memory.deviceGB ? `（端末メモリ目安 ${memory.deviceGB}GB）` : "（端末メモリ情報は取得不可）"}`);
       if (memory.reasons.length) addLog(`負荷要因: ${memory.reasons.join("、")}`);
-
-      const targetBytes = limitMB * 1024 * 1024 * 0.95;
-      const preset = $("quality").value;
-      const audioKbps = preset === "high" ? 128 : preset === "small" ? 64 : 96;
-      const overheadKbps = 32;
-
+      const targetBytes = limitMB * 1024 * 1024 * 0.95, preset = $("quality").value;
+      const audioKbps = preset === "high" ? 128 : preset === "small" ? 64 : 96, overheadKbps = 32;
       let videoKbps = Math.floor((targetBytes * 8 / duration / 1000) - audioKbps - overheadKbps);
-      const minKbps = 80;
-      videoKbps = Math.max(minKbps, videoKbps);
-
+      videoKbps = Math.max(80, videoKbps);
       const maxKbps = preset === "high" ? 5000 : preset === "small" ? 1200 : 2500;
       videoKbps = Math.min(videoKbps, maxKbps);
-
       const scaleFilter = chooseScaleFilter(videoInfo, memory);
       const encoderPreset = memory.level === "high" ? "ultrafast" : memory.level === "medium" ? "veryfast" : "fast";
-
-      addLog(isAV1Input
-        ? "入力デコーダー: libdav1d（AV1ソフトウェアデコード）"
-        : "入力デコーダー: FFmpeg自動選択");
-      addLog("出力映像: H.264 (libx264)");
-      addLog("出力音声: AAC");
-      addLog(`出力設定: ${scaleFilter}, ${videoKbps} kbps`);
-      addLog(`エンコード速度設定: ${encoderPreset}`);
-
-      const args = [
-        "-y",
-        "-hide_banner",
-        "-stats",
-        "-stats_period", "1",
-        "-threads", "1"
-      ];
-
-      // FFmpeg's native AV1 decoder may require hardware acceleration in this build.
-      // The custom Core includes dav1d, so force its software decoder for AV1 inputs.
+      addLog(isAV1Input ? "入力デコーダー: libdav1d（AV1ソフトウェアデコード）" : "入力デコーダー: FFmpeg自動選択");
+      addLog("出力映像: H.264 (libx264)"); addLog("出力音声: AAC");
+      addLog(`出力設定: ${scaleFilter}, ${videoKbps} kbps`); addLog(`エンコード速度設定: ${encoderPreset}`);
+      const args = ["-y", "-hide_banner", "-stats", "-stats_period", "1", "-threads", "1"];
       if (isAV1Input) args.push("-c:v", "libdav1d");
-      args.push(
-        "-i", inputName,
-        "-map", "0:v:0",
-        "-map", "0:a?",
-        "-map_metadata", "-1",
-        "-map_chapters", "-1",
-        "-c:v", "libx264",
-        "-preset", encoderPreset,
-        "-b:v", `${videoKbps}k`,
-        "-maxrate", `${Math.round(videoKbps * 1.10)}k`,
-        "-bufsize", `${Math.round(videoKbps * 2)}k`,
-        "-vf", scaleFilter,
-        "-pix_fmt", "yuv420p",
-        "-c:a", "aac",
-        "-b:a", `${audioKbps}k`,
-        "-movflags", "+faststart",
-        "-max_muxing_queue_size", "1024",
-        outputName
-      );
-
-      addLog("---- 変換コマンド ----");
-      addLog(args.join(" "));
+      args.push("-i", inputName, "-map", "0:v:0", "-map", "0:a?", "-map_metadata", "-1", "-map_chapters", "-1",
+        "-c:v", "libx264", "-preset", encoderPreset, "-b:v", `${videoKbps}k`,
+        "-maxrate", `${Math.round(videoKbps * 1.10)}k`, "-bufsize", `${Math.round(videoKbps * 2)}k`,
+        "-vf", scaleFilter, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", `${audioKbps}k`,
+        "-movflags", "+faststart", "-max_muxing_queue_size", "1024", outputName);
+      addLog("---- 変換コマンド ----"); addLog(args.join(" "));
       setStatus(`圧縮中… 進捗イベントを待っています。\n動画の長さ: ${duration.toFixed(1)}秒\n推定映像ビットレート: ${videoKbps} kbps`);
-
       addLog("FFmpeg exec() を開始しました。進捗イベントとログを監視します。");
       lastProgressAt = Date.now();
       watchdogTimer = setInterval(() => {
         const quietSeconds = Math.floor((Date.now() - lastProgressAt) / 1000);
-        if (quietSeconds > 0 && quietSeconds % 15 === 0) {
+        if (quietSeconds > 0 && quietSeconds % 15 === 0)
           addLog(`監視: 進捗イベントを${quietSeconds}秒間待っています。処理停止とは限りません。`);
-        }
-        if (quietSeconds >= 45 && quietSeconds % 15 === 0) {
+        if (quietSeconds >= 45 && quietSeconds % 15 === 0)
           $("logActionStatus").textContent = "進捗が45秒以上確認できていません。ログをコピーして診断できます。";
-        }
       }, 1000);
-
-      const execStartedAt = Date.now();
-      const exitCode = await engine.exec(args);
-      if (watchdogTimer) {
-        clearInterval(watchdogTimer);
-        watchdogTimer = null;
-      }
+      const execStartedAt = Date.now(), exitCode = await engine.exec(args);
+      if (watchdogTimer !== null) { clearInterval(watchdogTimer); watchdogTimer = null; }
       addLog(`FFmpeg終了コード: ${exitCode}`);
       addLog(`エンコード処理時間: ${((Date.now() - execStartedAt) / 1000).toFixed(1)}秒`);
-
-      if (exitCode !== 0) {
-        throw new Error(`FFmpegの変換処理が終了コード ${exitCode} で終了しました。`);
-      }
-
+      if (exitCode !== 0) throw new Error(`FFmpegの変換処理が終了コード ${exitCode} で終了しました。`);
       setStatus("完成ファイルを取り出しています…");
-      const data = await engine.readFile(outputName);
-      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      const data = await engine.readFile(outputName), bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
       const blob = new Blob([bytes], { type: "video/mp4" });
-
-      if (!blob.size) {
-        throw new Error("変換後ファイルが空でした。");
-      }
-
+      if (!blob.size) throw new Error("変換後ファイルが空でした。");
       if (outputUrl) URL.revokeObjectURL(outputUrl);
-      outputUrl = URL.createObjectURL(blob);
-      $("download").href = outputUrl;
-      $("resultInfo").textContent =
-        `元動画: ${pretty(fileAtStart.size)} ／ 変換後: ${pretty(blob.size)} ／ 目標: ${limitMB} MB`;
-      $("result").style.display = "block";
-      $("progress").value = 100;
-
-      setStatus(blob.size <= limitMB * 1024 * 1024
-        ? "指定容量以内に収まりました！"
-        : "変換は完了しましたが、指定容量を超えています。目標容量を大きくするか、軽量プリセットを試してください。");
-
+      outputUrl = URL.createObjectURL(blob); $("download").href = outputUrl;
+      $("resultInfo").textContent = `元動画: ${pretty(fileAtStart.size)} ／ 変換後: ${pretty(blob.size)} ／ 目標: ${limitMB} MB`;
+      $("result").style.display = "block"; $("progress").value = 100;
+      setStatus(blob.size <= limitMB * 1024 * 1024 ? "指定容量以内に収まりました！" :
+        "変換は完了しましたが、指定容量を超えています。目標容量を大きくするか、軽量プリセットを試してください。");
       addLog("===== 変換成功 =====");
-
     } catch (error) {
       console.error(error);
       const message = error && error.message ? error.message : String(error);
-      addLog("===== エラー =====");
-      addLog(message);
+      addLog("===== エラー ====="); addLog(message);
       setStatus(`処理に失敗しました。\n原因: ${message}${lastLog ? `\n\n直近のログ:\n${lastLog}` : ""}`);
-
     } finally {
-      if (watchdogTimer) clearInterval(watchdogTimer);
-      if (engine && inputName) {
-        try { await engine.deleteFile(inputName); } catch (_) {}
+      // 修正: 成功・失敗のどちらでも監視タイマーを確実に解除する。
+      if (watchdogTimer !== null) {
+        clearInterval(watchdogTimer);
+        watchdogTimer = null;
       }
-      if (engine) {
-        try { await engine.deleteFile(outputName); } catch (_) {}
-      }
+      if (engine && inputName) { try { await engine.deleteFile(inputName); } catch (_) {} }
+      if (engine) { try { await engine.deleteFile(outputName); } catch (_) {} }
       $("start").disabled = !selectedFile;
     }
   });
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch((error) => {
-        console.warn("Service Worker登録エラー:", error);
-      });
+      navigator.serviceWorker.register("./sw.js").catch((error) => console.warn("Service Worker登録エラー:", error));
     });
   }
 })();
