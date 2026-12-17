@@ -83,7 +83,7 @@
   <section class="card">
     <h2>使い方・注意</h2>
     <p class="small">動画処理はブラウザ内のFFmpeg WebAssemblyで行います。動画本体をこのアプリのサーバーへアップロードする仕組みはありません。初回は変換エンジンの読み込みにインターネット接続が必要です。</p>
-    <p class="small warning">入力はFFmpegビルドに含まれるデコーダーの範囲で複数コーデックに対応し、出力は互換性を重視したMP4（H.264/AAC）です。すべての形式の読み込みを保証するものではありません。メモリ検知は端末情報・動画容量・解像度などからの推定で、実際の空きメモリを直接測定するものではありません。負荷が高い場合は解像度やエンコード速度を自動調整します。指定容量以内を保証するものではないため、完成後の容量を確認してください。</p>
+    <p class="small warning">入力はFFmpegビルドに含まれるデコーダーの範囲で複数コーデックに対応し、出力は互換性を重視したMP4（H.264/AAC）です。すべての形式の読み込みを保証するものではありません。メモリ負荷は端末情報・動画容量・解像度などから推定します。負荷が高い場合は解像度やエンコード速度を自動調整します。指定容量以内を保証するものではないため、完成後の容量を確認してください。</p>
   </section>
 </main>
 <script>
@@ -95,9 +95,9 @@
   const FFMPEG_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@${FFMPEG_VERSION}/dist/umd`;
   let selectedFile = null, ffmpeg = null, enginePromise = null, outputUrl = null;
   let workerBlobUrl = null, wrapperBlobUrl = null, coreBlobUrl = null, wasmBlobUrl = null;
-  let diagnosticLines = [], lastLog = "", lastProgressAt = 0, lastProgressValue = -1, lastProgressLogAt = 0;
-  // 修正: strict modeで未宣言変数に代入しないよう、監視タイマーを宣言する。
-  let watchdogTimer = null;
+  let diagnosticLines = [], lastLog = "", watchdogTimer = null;
+  let activeDuration = 0, lastProgressAt = 0, lastProgressValue = -1, lastProgressLogAt = 0;
+  let progressSource = "未開始";
 
   function addLog(message) {
     const line = String(message ?? "").trim();
@@ -111,6 +111,27 @@
     return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + " KB" : (bytes / 1024 / 1024).toFixed(2) + " MB";
   }
   function setStatus(message) { $("status").textContent = message; }
+  function updateProgress(percent, source, detail = "") {
+    if (!Number.isFinite(percent)) return;
+    const value = Math.max(0, Math.min(99, Math.round(percent)));
+    if (value > lastProgressValue) {
+      lastProgressValue = value;
+      $("progress").value = value;
+      lastProgressAt = Date.now();
+      progressSource = source;
+      setStatus(`圧縮中… ${value}%${detail ? `\n${detail}` : ""}`);
+      if (value !== 0 && (value % 5 === 0 || Date.now() - lastProgressLogAt > 5000)) {
+        addLog(`変換進捗: ${value}%（取得元: ${source}）${detail ? ` / ${detail}` : ""}`);
+        lastProgressLogAt = Date.now();
+      }
+    } else if (value === 0) {
+      lastProgressAt = Date.now();
+    }
+  }
+  function parseTimeSeconds(value) {
+    const match = String(value).match(/(\d+):(\d+):(\d+(?:\.\d+)?)/);
+    return match ? Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]) : NaN;
+  }
 
   async function fetchAsBlobURL(url, mimeType) {
     const resolvedURL = new URL(url, document.baseURI);
@@ -163,20 +184,27 @@
       const { FFmpeg } = window.FFmpegWASM;
       const instance = new FFmpeg();
       instance.on("log", ({ message }) => {
-        if (message) {
-          addLog(`[FFmpeg] ${message}`);
-          if (/error|invalid|failed|unsupported|not found|aborted/i.test(message)) setStatus(`FFmpegログ:\n${String(message).slice(0, 1000)}`);
+        if (!message) return;
+        const line = String(message);
+        addLog(`[FFmpeg] ${line}`);
+        // FFmpegの -stats は progress イベントが不正確/発火しない環境でも時刻を出す。
+        const timeMatch = line.match(/\btime=(\d{2}:\d{2}:\d{2}(?:\.\d+)?)/);
+        if (timeMatch && activeDuration > 0) {
+          const seconds = parseTimeSeconds(timeMatch[1]);
+          if (Number.isFinite(seconds)) {
+            const pct = Math.min(99, seconds / activeDuration * 100);
+            updateProgress(pct, "FFmpeg stats", `処理時刻 ${timeMatch[1]} / 全体 ${activeDuration.toFixed(1)}秒`);
+          }
+        }
+        if (/error|invalid|failed|unsupported|not found|aborted/i.test(line)) {
+          $("logActionStatus").textContent = `FFmpegから注意ログが出ています。詳細ログを確認してください。`;
         }
       });
       instance.on("progress", ({ progress, time }) => {
         if (Number.isFinite(progress) && progress >= 0) {
-          const percent = Math.max(0, Math.min(99, Math.round(progress * 100)));
-          $("progress").value = percent; lastProgressAt = Date.now();
-          if (percent !== lastProgressValue || Date.now() - lastProgressLogAt >= 5000) {
-            addLog(`進捗イベント: ${percent}%${Number.isFinite(time) ? ` / 時刻 ${time} ms` : ""}`);
-            lastProgressValue = percent; lastProgressLogAt = Date.now();
-          }
-          setStatus(`圧縮中… ${percent}%`);
+          const pct = progress <= 1 ? progress * 100 : progress;
+          const detail = Number.isFinite(time) ? `処理時刻 ${time} ms` : "";
+          updateProgress(pct, "FFmpeg progress event", detail);
         }
       });
       setStatus("変換エンジン本体をダウンロードしています…");
@@ -184,7 +212,7 @@
       setStatus("動画処理データをダウンロードしています…");
       wasmBlobUrl = await fetchAsBlobURL(`${CORE_BASE}ffmpeg-core.wasm`, "application/wasm");
       addLog(`FFmpeg JavaScript API: @ffmpeg/ffmpeg ${FFMPEG_VERSION}`);
-      addLog("FFmpeg Core: ./ffmpeg-core/ffmpeg-core.js（リポジトリ内のAV1対応ビルド）");
+      addLog("FFmpeg Core: ./ffmpeg-core/ffmpeg-core.js（リポジトリ内ビルド）");
       addLog("FFmpeg WebAssemblyを初期化しています…");
       await instance.load({ coreURL: coreBlobUrl, wasmURL: wasmBlobUrl });
       ffmpeg = instance; addLog("FFmpegの初期化が完了しました。");
@@ -233,18 +261,20 @@
   }
 
   async function probeInput(engine, inputName) {
-    const before = diagnosticLines.length; let probeExitCode = null;
+    const before = diagnosticLines.length;
     try {
-      probeExitCode = await engine.exec(["-hide_banner", "-analyzeduration", "20M", "-probesize", "20M", "-i", inputName]);
-    } catch (error) { addLog(`入力解析の終了情報: ${String(error).slice(0, 300)}`); }
+      // -i のみの解析は通常「出力先なし」で非0終了する。ログを解析するための意図的な呼び出し。
+      await engine.exec(["-hide_banner", "-analyzeduration", "20M", "-probesize", "20M", "-i", inputName]);
+    } catch (error) { addLog(`入力解析の終了情報（通常の解析終了）: ${String(error).slice(0, 250)}`); }
     const output = diagnosticLines.slice(before).join("\n");
     const codecMatch = output.match(/Video:\s*([a-zA-Z0-9_]+)/i);
     const durationMatch = output.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/i);
     const sizeMatch = output.match(/Video:.*?(\d{2,5})x(\d{2,5})/i);
     const duration = durationMatch ? Number(durationMatch[1]) * 3600 + Number(durationMatch[2]) * 60 + Number(durationMatch[3]) : NaN;
-    addLog(`FFmpeg入力解析終了コード: ${probeExitCode === null ? "例外終了（情報ログを確認）" : probeExitCode}`);
-    return { videoCodec: codecMatch ? codecMatch[1].toLowerCase() : "unknown", duration,
-      width: sizeMatch ? Number(sizeMatch[1]) : 0, height: sizeMatch ? Number(sizeMatch[2]) : 0 };
+    const width = sizeMatch ? Number(sizeMatch[1]) : 0;
+    const height = sizeMatch ? Number(sizeMatch[2]) : 0;
+    addLog(`入力解析: codec=${codecMatch ? codecMatch[1].toLowerCase() : "unknown"}, size=${width || "?"}x${height || "?"}`);
+    return { videoCodec: codecMatch ? codecMatch[1].toLowerCase() : "unknown", duration, width, height };
   }
 
   function getLogText() { return diagnosticLines.length ? diagnosticLines.join("\n") : "まだログはありません。"; }
@@ -286,7 +316,8 @@
     $("start").disabled = true; $("progress").hidden = false; $("progress").value = 0; $("result").style.display = "none";
     diagnosticLines = []; lastLog = ""; $("logOutput").textContent = "ログを記録しています…";
     $("logActionStatus").textContent = ""; $("logPanel").open = true;
-    lastProgressAt = Date.now(); lastProgressValue = -1; lastProgressLogAt = 0;
+    lastProgressAt = Date.now(); lastProgressValue = -1; lastProgressLogAt = 0; activeDuration = 0;
+    progressSource = "未開始";
     let inputName = ""; const outputName = "discord-optimized.mp4"; let engine = null;
     try {
       addLog("===== 変換開始 ====="); addLog(`入力ファイル: ${fileAtStart.name}`); addLog(`ファイル容量: ${pretty(fileAtStart.size)}`);
@@ -304,11 +335,12 @@
       if (!videoInfo.height && inputProbe.height) videoInfo.height = inputProbe.height;
       const isAV1Input = inputProbe.videoCodec === "av1" || inputProbe.videoCodec === "av01";
       addLog(`入力映像コーデック: ${inputProbe.videoCodec}`);
-      if (isAV1Input) addLog("AV1入力を検出。ソフトウェアデコーダー libdav1d を明示して変換します。");
+      if (isAV1Input) addLog("AV1入力を検出。libdav1dデコーダーを指定して変換します（Coreに収録されている場合）。");
       if (!Number.isFinite(videoInfo.duration) || videoInfo.duration <= 0)
         throw new Error("動画の再生時間を読み取れませんでした。FFmpegが入力形式に対応していないか、ファイルが破損している可能性があります。");
       videoInfo.width = videoInfo.width || 1280; videoInfo.height = videoInfo.height || 720;
       const duration = videoInfo.duration;
+      activeDuration = duration;
       addLog(`動画情報: ${videoInfo.width}×${videoInfo.height}, ${duration.toFixed(1)}秒, ${pretty(fileAtStart.size)}`);
       const memory = assessMemoryRisk(fileAtStart, videoInfo), memoryLabel = memory.level === "high" ? "高" : memory.level === "medium" ? "中" : "低";
       addLog(`メモリ負荷の推定: ${memoryLabel}${memory.deviceGB ? `（端末メモリ目安 ${memory.deviceGB}GB）` : "（端末メモリ情報は取得不可）"}`);
@@ -332,15 +364,15 @@
         "-vf", scaleFilter, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", `${audioKbps}k`,
         "-movflags", "+faststart", "-max_muxing_queue_size", "1024", outputName);
       addLog("---- 変換コマンド ----"); addLog(args.join(" "));
-      setStatus(`圧縮中… 進捗イベントを待っています。\n動画の長さ: ${duration.toFixed(1)}秒\n推定映像ビットレート: ${videoKbps} kbps`);
-      addLog("FFmpeg exec() を開始しました。進捗イベントとログを監視します。");
+      setStatus(`圧縮中… FFmpegの処理状況を確認しています。\n動画の長さ: ${duration.toFixed(1)}秒\n推定映像ビットレート: ${videoKbps} kbps`);
+      addLog("FFmpeg exec() を開始しました。FFmpeg statsログと進捗イベントの両方を監視します。");
       lastProgressAt = Date.now();
       watchdogTimer = setInterval(() => {
         const quietSeconds = Math.floor((Date.now() - lastProgressAt) / 1000);
         if (quietSeconds > 0 && quietSeconds % 15 === 0)
-          addLog(`監視: 進捗イベントを${quietSeconds}秒間待っています。処理停止とは限りません。`);
+          addLog(`監視: 進捗更新を${quietSeconds}秒間待っています。現在の進捗取得元: ${progressSource}`);
         if (quietSeconds >= 45 && quietSeconds % 15 === 0)
-          $("logActionStatus").textContent = "進捗が45秒以上確認できていません。ログをコピーして診断できます。";
+          $("logActionStatus").textContent = "進捗更新が45秒以上ありません。端末負荷が高い可能性があります。ログを保存できます。";
       }, 1000);
       const execStartedAt = Date.now(), exitCode = await engine.exec(args);
       if (watchdogTimer !== null) { clearInterval(watchdogTimer); watchdogTimer = null; }
@@ -364,11 +396,8 @@
       addLog("===== エラー ====="); addLog(message);
       setStatus(`処理に失敗しました。\n原因: ${message}${lastLog ? `\n\n直近のログ:\n${lastLog}` : ""}`);
     } finally {
-      // 修正: 成功・失敗のどちらでも監視タイマーを確実に解除する。
-      if (watchdogTimer !== null) {
-        clearInterval(watchdogTimer);
-        watchdogTimer = null;
-      }
+      if (watchdogTimer !== null) { clearInterval(watchdogTimer); watchdogTimer = null; }
+      activeDuration = 0;
       if (engine && inputName) { try { await engine.deleteFile(inputName); } catch (_) {} }
       if (engine) { try { await engine.deleteFile(outputName); } catch (_) {} }
       $("start").disabled = !selectedFile;
