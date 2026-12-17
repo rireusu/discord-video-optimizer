@@ -83,6 +83,7 @@
   <section class="card">
     <h2>使い方・注意</h2>
     <p class="small">動画処理はブラウザ内のFFmpeg WebAssemblyで行います。動画本体をこのアプリのサーバーへアップロードする仕組みはありません。初回は変換エンジンの読み込みにインターネット接続が必要です。</p>
+    <p class="small warning">現在は動作確認を優先し、エンコード速度を ultrafast に設定しています。変換が安定した後に画質・速度のバランスを調整できます。</p>
     <p class="small warning">入力はFFmpegビルドに含まれるデコーダーの範囲で複数コーデックに対応し、出力は互換性を重視したMP4（H.264/AAC）です。すべての形式の読み込みを保証するものではありません。メモリ負荷は端末情報・動画容量・解像度などから推定します。負荷が高い場合は解像度やエンコード速度を自動調整します。指定容量以内を保証するものではないため、完成後の容量を確認してください。</p>
   </section>
 </main>
@@ -356,13 +357,45 @@
       addLog(isAV1Input ? "入力デコーダー: libdav1d（AV1ソフトウェアデコード）" : "入力デコーダー: FFmpeg自動選択");
       addLog("出力映像: H.264 (libx264)"); addLog("出力音声: AAC");
       addLog(`出力設定: ${scaleFilter}, ${videoKbps} kbps`); addLog(`エンコード速度設定: ${encoderPreset}`);
-      const args = ["-y", "-hide_banner", "-stats", "-stats_period", "1", "-threads", "1"];
+      // 入力側・フィルター側・出力エンコーダー側のスレッド数を個別に制限。
+      // ultrafast は今回の停止原因を切り分けるための診断用プリセット。
+      const args = [
+        "-y",
+        "-hide_banner",
+        "-stats",
+        "-stats_period", "1",
+        "-threads", "1",
+        "-filter_threads", "1",
+        "-filter_complex_threads", "1"
+      ];
+
+      // AV1はCoreにlibdav1dが含まれる場合にソフトウェアデコードを指定。
       if (isAV1Input) args.push("-c:v", "libdav1d");
-      args.push("-i", inputName, "-map", "0:v:0", "-map", "0:a?", "-map_metadata", "-1", "-map_chapters", "-1",
-        "-c:v", "libx264", "-preset", encoderPreset, "-b:v", `${videoKbps}k`,
-        "-maxrate", `${Math.round(videoKbps * 1.10)}k`, "-bufsize", `${Math.round(videoKbps * 2)}k`,
-        "-vf", scaleFilter, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", `${audioKbps}k`,
-        "-movflags", "+faststart", "-max_muxing_queue_size", "1024", outputName);
+
+      args.push(
+        "-i", inputName,
+        "-map", "0:v:0",
+        "-map", "0:a?",
+        "-map_metadata", "-1",
+        "-map_chapters", "-1",
+
+        "-c:v", "libx264",
+        "-threads", "1",
+        "-preset", "ultrafast",
+        "-b:v", `${videoKbps}k`,
+        "-maxrate", `${Math.round(videoKbps * 1.10)}k`,
+        "-bufsize", `${Math.round(videoKbps * 2)}k`,
+
+        "-vf", scaleFilter,
+        "-pix_fmt", "yuv420p",
+
+        "-c:a", "aac",
+        "-b:a", `${audioKbps}k`,
+
+        "-movflags", "+faststart",
+        "-max_muxing_queue_size", "1024",
+        outputName
+      );
       addLog("---- 変換コマンド ----"); addLog(args.join(" "));
       setStatus(`圧縮中… FFmpegの処理状況を確認しています。\n動画の長さ: ${duration.toFixed(1)}秒\n推定映像ビットレート: ${videoKbps} kbps`);
       addLog("FFmpeg exec() を開始しました。FFmpeg statsログと進捗イベントの両方を監視します。");
